@@ -27,19 +27,57 @@ def model_response(daily_spend: np.ndarray, post: dict, shares: np.ndarray,
     return (post["beta"] * sat * target_scale[None, :, None]).sum(axis=1)
 
 
-def optimize(objective, current: np.ndarray, bounds: tuple[float, float], budget: float | None = None) -> np.ndarray:
-    """Maximize objective(spend) for a fixed total budget, each channel within bounds x current spend."""
+def model_response_gradient(daily_spend: np.ndarray, post: dict, shares: np.ndarray,
+                            chan_scale: np.ndarray, target_scale: np.ndarray) -> np.ndarray:
+    """Exact slope of each channel's response: extra revenue per day from the next $1 per day, (samples, channels).
+
+    d/dx of (1 - e^-u) / (1 + e^-u) with u = lam * x is 2 * lam * e^-u / (1 + e^-u)^2, and x = spend * share / scale.
+    Channels don't affect each other's response, so the gradient of the total is this per-channel slope.
+    """
+    ratio = shares / chan_scale                                                           # (G, C)
+    u = post["lam"] * (daily_spend[None, :] * ratio)[None]                               # (S, G, C)
+    slope = 2 * post["lam"] * np.exp(-u) / (1 + np.exp(-u)) ** 2 * ratio[None]
+    return (post["beta"] * slope * target_scale[None, :, None]).sum(axis=1)
+
+
+def optimality_gap(marginals: np.ndarray, spend: np.ndarray, current: np.ndarray, bounds: tuple[float, float]) -> float:
+    """At the best allocation, every channel not at a limit earns the same on its next dollar.
+
+    Returns the relative spread of marginal returns among those channels (0 = perfectly optimal).
+    """
+    low, high = bounds[0] * current, bounds[1] * current
+    tol = 1e-3 * current
+    interior = (spend > low + tol) & (spend < high - tol)
+    if interior.sum() < 2:
+        return 0.0
+    m = marginals[interior]
+    return float((m.max() - m.min()) / np.abs(m).mean())
+
+
+def optimize(objective, current: np.ndarray, bounds: tuple[float, float], budget: float | None = None,
+             gradient=None, max_gap: float = 0.01) -> np.ndarray:
+    """Maximize objective(spend) for a fixed total budget, each channel within bounds x current spend.
+
+    gradient(spend) -> (channels,) gives exact slopes; without it SciPy estimates them numerically, which can
+    stop short of the optimum on a flat objective. With a gradient, the result is checked: channels not at a
+    limit must have marginal returns within max_gap of each other, or an error is raised.
+    """
     budget = float(current.sum()) if budget is None else float(budget)
     result = minimize(
         lambda s: -objective(s) / 1_000,
         x0=current * budget / current.sum(),
+        jac=(lambda s: -gradient(s) / 1_000) if gradient is not None else None,
         method="SLSQP",
         bounds=[(bounds[0] * c, bounds[1] * c) for c in current],
-        constraints=[{"type": "eq", "fun": lambda s: s.sum() - budget}],
-        options={"ftol": 1e-10, "maxiter": 500},
+        constraints=[{"type": "eq", "fun": lambda s: s.sum() - budget, "jac": lambda s: np.ones_like(s)}],
+        options={"ftol": 1e-12, "maxiter": 1000},
     )
     if not result.success:
         raise RuntimeError(f"Optimizer did not converge: {result.message}")
+    if gradient is not None:
+        gap = optimality_gap(gradient(result.x), result.x, current, bounds)
+        if gap > max_gap:
+            raise RuntimeError(f"Optimizer stopped short of the optimum: marginal returns differ by {gap:.1%}")
     return result.x
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from measurement.response import marginal, model_response, optimize
+from measurement.response import marginal, model_response, model_response_gradient, optimize
 
 ARTIFACT_PATH = Path(__file__).resolve().parents[1] / "artifacts" / "regional_mmm_serving.json"
 LOW_Q, HIGH_Q = 0.03, 0.97  # 94% interval
@@ -45,6 +45,10 @@ class ServedModel:
 
     def mean_response(self, spend: np.ndarray) -> np.ndarray:
         return self.samples(spend).mean(axis=0)
+
+    def mean_gradient(self, spend: np.ndarray) -> np.ndarray:
+        """Exact marginal return of each channel at this spend, averaged over posterior samples."""
+        return model_response_gradient(spend, self.post, self.shares, self.chan_scale, self.target_scale).mean(axis=0)
 
     def spend_vector(self, overrides: dict[str, float]) -> np.ndarray:
         """Current plan with some channels changed."""
@@ -108,7 +112,8 @@ class ServedModel:
         low, high = bounds[0] * self.current.sum(), bounds[1] * self.current.sum()
         if not low <= budget <= high:
             raise ValueError(f"total_budget must be between ${low:,.0f} and ${high:,.0f} per day with these bounds")
-        recommended = optimize(lambda s: self.mean_response(s).sum(), self.current, bounds, budget)
+        recommended = optimize(lambda s: self.mean_response(s).sum(), self.current, bounds, budget,
+                               gradient=self.mean_gradient)
         return {"bounds": list(bounds), "recommended_daily_spend": dict(zip(self.channels, map(float, recommended))),
                 **self.compare(recommended)}
 

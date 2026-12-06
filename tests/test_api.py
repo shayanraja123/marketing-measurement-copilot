@@ -88,6 +88,29 @@ def test_optimize_keeps_budget_and_bounds_and_does_not_lose_money():
     assert result["total_revenue_change_per_day"]["estimate"] >= 0
 
 
+def test_optimize_reaches_the_optimum():
+    """Channels not at a limit must earn the same on their next dollar; otherwise money could still move."""
+    import numpy as np
+
+    from measurement.response import optimality_gap
+
+    m = get_model()
+    result = client.post("/optimize", json={}).json()
+    spend = np.array([result["recommended_daily_spend"][ch] for ch in m.channels])
+    assert optimality_gap(m.mean_gradient(spend), spend, m.current, (0.5, 1.5)) < 0.01
+
+
+def test_gradient_matches_numerical_slope():
+    import numpy as np
+
+    from measurement.response import marginal
+
+    m = get_model()
+    exact = m.mean_gradient(m.current)
+    numeric = marginal(m.mean_response, m.current)
+    assert np.allclose(exact, numeric, rtol=1e-3)
+
+
 def test_optimize_rejects_impossible_budget():
     m = get_model()
     response = client.post("/optimize", json={"total_budget": float(m.current.sum() * 10)})

@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from measurement.data import CHANNELS, ROOT, SPEND_COLUMNS, load_mmm_daily
-from measurement.response import logistic_saturation, marginal, model_response, optimize
+from measurement.response import logistic_saturation, marginal, model_response, model_response_gradient, optimize
 
 MODEL_PATH = ROOT / "data" / "models" / "regional_mmm.nc"
 LIBRARY_RESULTS = ROOT / "results" / "regional_mmm" / "iroas_vs_truth.csv"
@@ -221,7 +221,10 @@ def main() -> None:
     def model_fn(s):
         return model_response(s, post, shares, chan_scale, target_scale).mean(axis=0)
 
-    recommended = optimize(lambda s: model_fn(s).sum(), current, BOUNDS)
+    def model_grad(s):
+        return model_response_gradient(s, post, shares, chan_scale, target_scale).mean(axis=0)
+
+    recommended = optimize(lambda s: model_fn(s).sum(), current, BOUNDS, gradient=model_grad)
 
     samples_now = model_response(current, post, shares, chan_scale, target_scale).sum(axis=1)
     samples_rec = model_response(recommended, post, shares, chan_scale, target_scale).sum(axis=1)
