@@ -5,9 +5,9 @@ overestimate what their ads do and put budget in the wrong places. This project 
 true return on each channel, recommends budget shifts, and answers questions in plain English, with every number
 coming from a statistical model rather than an LLM.
 
-> **Status: Week 5 of 11.** Data foundation done (simulator, dbt on DuckDB and BigQuery, Dagster). Measurement:
-> Bayesian MMMs graded against the truth, a geo experiment analysis, and CUPED on a real 14M-user test.
-> Next: the budget optimizer.
+> **Status: Week 6 of 11.** Data foundation and measurement are done: simulator, dbt on DuckDB and BigQuery,
+> Dagster, Bayesian MMMs graded against the truth, experiments, CUPED, and a budget optimizer whose advice
+> captures 93% of the achievable gain. Next: the production API.
 
 ## Why simulated data?
 
@@ -213,6 +213,33 @@ method, and the `exposure` column was deliberately not used because the ads them
 Data: [Criteo Uplift Prediction Dataset v2.1](https://huggingface.co/datasets/criteo/criteo-uplift) (Diemert et al.,
 2018), CC BY-NC-SA 4.0.
 
+## Where should the next dollar go?
+
+`measurement/budget_optimizer.py` turns the regional MMM into a budget recommendation, then grades it against the
+truth. Each channel's response curve is rebuilt from the model's posterior samples (adstock, logistic saturation,
+effect size, per-region scaling) and checked against PyMC-Marketing's own iROAS before anything is optimized (every
+channel within 5% or $0.05 per $1). The optimizer keeps total spend fixed at the current plan ($5,183/day, the last 90
+days) and keeps each channel within 50% to 150% of today, the range the data actually covers.
+
+![Response curves: the regional MMM's curve with its 94% band vs the true curve for each channel](docs/images/response-curves.png)
+
+| Channel | Current $/day | Recommended | Best possible (true curves) | Model marginal iROAS | True marginal iROAS |
+| --- | --- | --- | --- | --- | --- |
+| Paid search | $1,905 | $1,839 (-3%) | $1,847 | 1.16 | 1.19 |
+| Paid social | $1,502 | $2,152 (+43%) | $2,254 | 1.45 | 2.15 |
+| TikTok | $746 | $482 (-35%) | $373 | 0.90 | 0.47 |
+| Display | $835 | $418 (-50%) | $418 | 0.10 | 0.15 |
+| Email | $195 | $293 (+50%) | $293 | 3.50 | 3.88 |
+
+**The result:** following the recommendation would truly gain **$1,195 a day ($436K a year) with no extra spend**,
+**93% of the best gain possible** within the same limits. The model predicted +$718/day (94% interval $284 to $1,247;
+99.8% chance the move pays off), so it under-promised, consistent with its under-crediting of ads.
+
+**Why an imperfect model gives a near-perfect decision:** the regional MMM's iROAS estimates are still off by 36% on
+average, but budget decisions depend on the **ranking of marginal returns**, and the model ranks the channels
+correctly. TikTok shows why marginal matters: its *average* iROAS is estimated at 1.16 (profitable), but the *next*
+dollar returns only 0.90, so the optimizer moves money out of it.
+
 ## Quick start
 
 ```bash
@@ -233,6 +260,7 @@ python -m measurement.geo_experiment     # geo holdout: diff-in-diff, bootstrap 
 python -m measurement.calibrated_mmm     # MMM calibrated with the geo test
 python -m measurement.regional_mmm       # MMM on 10 regions, about 7 minutes
 python -m measurement.criteo_cuped       # CUPED on Criteo's real test (downloads ~300 MB once; ~15 minutes)
+python -m measurement.budget_optimizer   # budget recommendation from the regional MMM, graded against the truth
 mlflow ui --backend-store-uri sqlite:///data/mlflow.db --port 5001   # compare runs at http://127.0.0.1:5001
 ```
 
@@ -264,7 +292,7 @@ tests/           tests for the simulator
 warehouse/       dbt project: staging, marts, seeds, data tests and cross-database macros
 pipeline/        loader that uploads the raw files to BigQuery
 orchestration/   Dagster pipeline: assets, daily schedule, BigQuery publish job
-measurement/     baselines, Bayesian MMMs, geo experiment, CUPED, grading against the truth, MLflow tracking
+measurement/     baselines, Bayesian MMMs, geo experiment, CUPED, budget optimizer, grading, MLflow tracking
 results/         each model's scorecard against the truth
 docs/images/     screenshots used in this README
 data/            generated, not committed: raw/, ground_truth/, warehouse.duckdb
