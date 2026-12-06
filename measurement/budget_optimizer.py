@@ -25,9 +25,9 @@ import json
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize
 
 from measurement.data import CHANNELS, ROOT, SPEND_COLUMNS, load_mmm_daily
+from measurement.response import logistic_saturation, marginal, model_response, optimize
 
 MODEL_PATH = ROOT / "data" / "models" / "regional_mmm.nc"
 LIBRARY_RESULTS = ROOT / "results" / "regional_mmm" / "iroas_vs_truth.csv"
@@ -83,10 +83,8 @@ def scales(spend: np.ndarray, revenue: np.ndarray, per_geo: bool) -> tuple[np.nd
 
 
 # --------------------------------------------------------------------------- the model's response
-
-
-def logistic_saturation(x: np.ndarray, lam: np.ndarray) -> np.ndarray:
-    return (1 - np.exp(-lam * x)) / (1 + np.exp(-lam * x))
+# (steady-state curves, the optimizer and marginal returns live in measurement/response.py,
+#  shared with the API)
 
 
 def historical_iroas(post: dict, spend: np.ndarray, chan_scale: np.ndarray, target_scale: np.ndarray) -> np.ndarray:
@@ -108,18 +106,6 @@ def historical_iroas(post: dict, spend: np.ndarray, chan_scale: np.ndarray, targ
     return iroas
 
 
-def model_response(daily_spend: np.ndarray, post: dict, shares: np.ndarray,
-                   chan_scale: np.ndarray, target_scale: np.ndarray) -> np.ndarray:
-    """Steady-state incremental revenue per day for a national daily spend per channel: (samples, channels).
-
-    National spend is split across regions in each channel's current regional mix. Held constant,
-    normalized adstock leaves the spend level unchanged, so only saturation shapes the curve.
-    """
-    x = daily_spend[None, :] * shares / chan_scale                                       # (G, C)
-    sat = logistic_saturation(x[None], post["lam"])                                       # (S, G, C)
-    return (post["beta"] * sat * target_scale[None, :, None]).sum(axis=1)
-
-
 # --------------------------------------------------------------------------- the truth (grading only)
 
 
@@ -134,36 +120,6 @@ def true_response(daily_spend: np.ndarray, truth: dict) -> np.ndarray:
         t = truth[ch]
         x = s / ((1 - t["adstock_decay"]) * t["half_saturation_national_usd"])
         out.append(t["beta_max_daily_revenue_usd"] * x ** t["hill_shape"] / (x ** t["hill_shape"] + 1))
-    return np.array(out)
-
-
-# --------------------------------------------------------------------------- optimization
-
-
-def optimize(objective, current: np.ndarray) -> np.ndarray:
-    """Maximize objective(spend) with total spend fixed and each channel within BOUNDS of today."""
-    budget = current.sum()
-    result = minimize(
-        lambda s: -objective(s) / 1_000,
-        x0=current,
-        method="SLSQP",
-        bounds=[(BOUNDS[0] * c, BOUNDS[1] * c) for c in current],
-        constraints=[{"type": "eq", "fun": lambda s: s.sum() - budget}],
-        options={"ftol": 1e-10, "maxiter": 500},
-    )
-    if not result.success:
-        raise RuntimeError(f"Optimizer did not converge: {result.message}")
-    return result.x
-
-
-def marginal(response_fn, spend: np.ndarray, step: float = 1.0) -> np.ndarray:
-    """Revenue from the next $1 per day in each channel (central difference)."""
-    out = []
-    for c in range(len(spend)):
-        up, down = spend.copy(), spend.copy()
-        up[c] += step
-        down[c] -= step
-        out.append((response_fn(up)[c] - response_fn(down)[c]) / (2 * step))
     return np.array(out)
 
 
@@ -265,7 +221,7 @@ def main() -> None:
     def model_fn(s):
         return model_response(s, post, shares, chan_scale, target_scale).mean(axis=0)
 
-    recommended = optimize(lambda s: model_fn(s).sum(), current)
+    recommended = optimize(lambda s: model_fn(s).sum(), current, BOUNDS)
 
     samples_now = model_response(current, post, shares, chan_scale, target_scale).sum(axis=1)
     samples_rec = model_response(recommended, post, shares, chan_scale, target_scale).sum(axis=1)
@@ -280,7 +236,7 @@ def main() -> None:
         return true_response(s, truth)
 
     true_gain = float(truth_fn(recommended).sum() - truth_fn(current).sum())
-    best = optimize(lambda s: truth_fn(s).sum(), current)
+    best = optimize(lambda s: truth_fn(s).sum(), current, BOUNDS)
     best_gain = float(truth_fn(best).sum() - truth_fn(current).sum())
 
     table = pd.DataFrame({
