@@ -8,12 +8,12 @@
   "scaling": "per region",
   "validation_worst_diff": 0.03632805552608254,
   "predicted_gain_per_day": {
-    "mean": 718.2090926166596,
-    "low": 284.1536433977547,
-    "high": 1247.271474766295,
+    "mean": 718.20909268262,
+    "low": 284.1502866651825,
+    "high": 1247.2704833758482,
     "prob_positive": 0.998
   },
-  "true_gain_per_day": 1195.1154038379973,
+  "true_gain_per_day": 1195.1184755016457,
   "best_possible_gain_per_day": 1280.7140726996404,
-  "share_of_best_captured": 0.9331633260801077
+  "share_of_best_captured": 0.9331657244793397
 }
