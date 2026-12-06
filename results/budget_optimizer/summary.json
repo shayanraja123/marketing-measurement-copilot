@@ -1,0 +1,19 @@
+{
+  "current_daily_budget": 5183.311111111111,
+  "plan_days": 90,
+  "bounds": [
+    0.5,
+    1.5
+  ],
+  "scaling": "per region",
+  "validation_worst_diff": 0.03632805552608254,
+  "predicted_gain_per_day": {
+    "mean": 718.2090926166596,
+    "low": 284.1536433977547,
+    "high": 1247.271474766295,
+    "prob_positive": 0.998
+  },
+  "true_gain_per_day": 1195.1154038379973,
+  "best_possible_gain_per_day": 1280.7140726996404,
+  "share_of_best_captured": 0.9331633260801077
+}
