@@ -1,0 +1,17 @@
+# Docker sends the whole folder to the builder unless excluded here.
+# data/ alone is several GB (the fitted models), so excluding it keeps builds fast.
+data/
+.git/
+.github/
+docs/
+results/
+warehouse/target/
+warehouse/logs/
+.tmp_dagster_home*/
+**/__pycache__/
+**/*.pyc
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store

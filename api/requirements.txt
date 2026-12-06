@@ -1,0 +1,5 @@
+# Only what the API needs at runtime (the Docker image installs this, not pyproject's dev extras)
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30
+numpy>=2,<3
+scipy>=1.13

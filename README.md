@@ -5,9 +5,8 @@ overestimate what their ads do and put budget in the wrong places. This project 
 true return on each channel, recommends budget shifts, and answers questions in plain English, with every number
 coming from a statistical model rather than an LLM.
 
-> **Status: Week 6 of 11.** Data foundation and measurement are done: simulator, dbt on DuckDB and BigQuery,
-> Dagster, Bayesian MMMs graded against the truth, experiments, CUPED, and a budget optimizer whose advice
-> captures 93% of the achievable gain. Next: the production API.
+> **Status: Week 7 of 11.** Data foundation and measurement are done, and the model is served through a
+> FastAPI service in Docker. Next: CI/CD, cloud deployment and a Streamlit app.
 
 ## Why simulated data?
 
@@ -240,12 +239,38 @@ average, but budget decisions depend on the **ranking of marginal returns**, and
 correctly. TikTok shows why marginal matters: its *average* iROAS is estimated at 1.16 (profitable), but the *next*
 dollar returns only 0.90, so the optimizer moves money out of it.
 
+## Serving the model: API and Docker
+
+The fitted regional MMM is 3.4 GB. The API doesn't need most of it, so
+`measurement/export_serving_artifact.py` exports just 1,000 posterior samples of each channel's response parameters,
+the model's scaling and the current spend plan: **936 KB**, committed in `artifacts/`. The API loads that file and
+does NumPy math, so it needs no PyMC, starts in about a second, and fits in a **120 MB** (compressed) Docker image.
+The response-curve math lives in one module (`measurement/response.py`) shared by the optimizer and the API, so
+they can't disagree. The ground truth is never exported.
+
+| Endpoint | Answers |
+| --- | --- |
+| `GET /channels` | Each channel's iROAS and marginal iROAS, with 94% intervals |
+| `GET /channels/{channel}/response-curve` | Revenue per day at each spend level, with uncertainty |
+| `POST /scenarios` | "What if I spend $X on paid social and $Y on TikTok?" Gain, interval, chance it pays off |
+| `POST /optimize` | The recommended allocation for any total budget and per-channel limits |
+| `GET /model`, `GET /health` | What's being served, and a liveness check |
+
+Every answer flags spend levels outside what the brand has actually tried, where the model is extrapolating.
+Thirteen tests cover each endpoint, input validation, the extrapolation flag and the optimizer's constraints.
+
+```bash
+uvicorn api.main:app --reload                          # local: http://127.0.0.1:8000/docs
+docker build -t marketing-measurement-api .
+docker run --rm -p 8080:8080 marketing-measurement-api # container: http://127.0.0.1:8080/docs
+```
+
 ## Quick start
 
 ```bash
 pip install -e ".[dev]"              # simulator, tests and dbt
 python -m simulator.generate         # writes data/raw/ and data/ground_truth/
-pytest -q                            # 12 tests on the simulator
+pytest -q                            # 25 tests: simulator and API
 
 cd warehouse
 dbt build                            # 21 models and 110 data tests on a local DuckDB file
@@ -293,9 +318,11 @@ warehouse/       dbt project: staging, marts, seeds, data tests and cross-databa
 pipeline/        loader that uploads the raw files to BigQuery
 orchestration/   Dagster pipeline: assets, daily schedule, BigQuery publish job
 measurement/     baselines, Bayesian MMMs, geo experiment, CUPED, budget optimizer, grading, MLflow tracking
+api/             FastAPI service that serves the exported model
+artifacts/       the 936 KB serving export of the regional MMM
 results/         each model's scorecard against the truth
 docs/images/     screenshots used in this README
 data/            generated, not committed: raw/, ground_truth/, warehouse.duckdb
 ```
 
-More folders arrive with each phase: `api/`, `copilot/`, `app/`.
+More folders arrive with each phase: `copilot/`, `app/`.
