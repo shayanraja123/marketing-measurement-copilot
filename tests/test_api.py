@@ -34,6 +34,7 @@ def test_channels_cover_all_with_valid_intervals():
         for key in ("iroas", "marginal_iroas"):
             assert r[key]["low"] <= r[key]["estimate"] <= r[key]["high"]
         assert r["current_daily_spend"] > 0
+        assert r["platform_reported_roas"] > 0
 
 
 def test_response_curve_starts_at_zero_and_increases():

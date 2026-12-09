@@ -283,6 +283,24 @@ GitHub signs in to Google Cloud with **Workload Identity Federation**: a short-l
 from this repository's main branch, so no service-account key exists to leak. The deployer has only the roles a
 source deploy needs. A cleanup rule keeps the 3 newest images. The one-time setup is `infra/setup_github_deploy.sh`.
 
+## The app
+
+A Streamlit app (`app/streamlit_app.py`) puts the API in front of non-technical users. It is a thin client: every
+number comes from the live API, so the app needs no modeling libraries and can't drift from the model.
+
+- **What each channel returns:** platform-reported ROAS next to the model's iROAS and its 94% interval, with a
+  verdict only where the whole interval is on one side of break-even
+- **Diminishing returns:** each channel's response curve, with the spend range the brand has actually tried shaded,
+  so extrapolation is visible
+- **What if?:** set any daily plan and see the revenue change, its interval and the chance it pays off
+- **Recommended budget:** the optimizer for any total budget and per-channel limits
+
+```bash
+pip install -r app/requirements.txt
+streamlit run app/streamlit_app.py                                  # uses the live API
+API_URL=http://127.0.0.1:8000 streamlit run app/streamlit_app.py    # or a local one
+```
+
 ## Quick start
 
 ```bash
@@ -337,6 +355,7 @@ pipeline/        loader that uploads the raw files to BigQuery
 orchestration/   Dagster pipeline: assets, daily schedule, BigQuery publish job
 measurement/     baselines, Bayesian MMMs, geo experiment, CUPED, budget optimizer, grading, MLflow tracking
 api/             FastAPI service that serves the exported model
+app/             Streamlit front end, a thin client over the API
 infra/           one-time Google Cloud setup for automated deploys
 .github/         CI/CD workflow: lint, tests, dbt build, deploy to Cloud Run
 artifacts/       the 936 KB serving export of the regional MMM
@@ -345,4 +364,4 @@ docs/images/     screenshots used in this README
 data/            generated, not committed: raw/, ground_truth/, warehouse.duckdb
 ```
 
-More folders arrive with each phase: `copilot/`, `app/`.
+More folders arrive with each phase: `copilot/`.

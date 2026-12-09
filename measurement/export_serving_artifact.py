@@ -29,7 +29,7 @@ from measurement.budget_optimizer import (
     regional_arrays,
     scales,
 )
-from measurement.data import CHANNELS, ROOT, load_mmm_daily
+from measurement.data import CHANNELS, ROOT, load_mmm_daily, load_platform_roas
 
 ARTIFACT_PATH = ROOT / "artifacts" / "regional_mmm_serving.json"
 SIG_DIGITS = 6
@@ -56,12 +56,13 @@ def main() -> None:
     active = [national_daily[national_daily[:, c] > 0, c] for c in range(len(CHANNELS))]
 
     dates = sorted(df["date_day"].unique())
+    start, end = str(dates[0])[:10], str(dates[-1])[:10]
     artifact = {
         "model": {
             "name": "regional_mmm",
             "description": "PyMC-Marketing MMM on 10 regions: geometric adstock, logistic saturation, "
                            "shared channel parameters, per-region scaling",
-            "trained_on": [str(dates[0])[:10], str(dates[-1])[:10]],
+            "trained_on": [start, end],
             "rows": int(len(df)),
             "posterior_draws": N_DRAWS,
             "adstock_l_max": L_MAX,
@@ -85,6 +86,8 @@ def main() -> None:
                  "high": float(np.quantile(iroas[:, c], 0.97))}
             for c, ch in enumerate(CHANNELS)
         },
+        # What the ad platforms claim over the same period: shown next to the model's estimate
+        "platform_reported_roas": {ch: round(v, 4) for ch, v in load_platform_roas(start, end).items()},
     }
     ARTIFACT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(ARTIFACT_PATH, "w") as f:

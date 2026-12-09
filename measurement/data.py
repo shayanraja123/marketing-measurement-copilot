@@ -27,6 +27,27 @@ def load_mmm_daily(db_path: Path = DEFAULT_DB) -> pd.DataFrame:
     return df
 
 
+def load_platform_roas(start: str, end: str, db_path: Path = DEFAULT_DB) -> dict[str, float]:
+    """What each ad platform itself reports: its attributed revenue per $1 of spend, from start to end.
+
+    Platforms credit themselves with every sale their ads touched, including sales that would have happened
+    anyway, so this is the number the model is checked against, not the truth.
+    """
+    import duckdb
+
+    query = """
+        select channel, sum(platform_conversion_value) / sum(spend) as platform_roas
+        from main.fct_ad_spend_daily
+        where date_day between cast(? as date) and cast(? as date)
+          and platform_conversion_value is not null
+        group by channel
+    """
+    with duckdb.connect(str(db_path), read_only=True) as con:
+        df = con.execute(query, [start, end]).df()
+    roas = dict(zip(df["channel"], df["platform_roas"].astype(float)))
+    return {ch: roas[ch] for ch in CHANNELS}
+
+
 def national_daily(df: pd.DataFrame) -> pd.DataFrame:
     """Sum regions into one row per day, and fill the days the display export skipped.
 

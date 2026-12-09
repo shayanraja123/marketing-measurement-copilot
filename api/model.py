@@ -36,6 +36,7 @@ class ServedModel:
         self.observed_max = np.asarray(artifact["observed_daily_spend"]["max"], dtype=float)
         self.default_bounds = tuple(artifact["default_bounds"])
         self.historical_iroas = artifact["historical_iroas"]
+        self.platform_roas = artifact.get("platform_reported_roas", {})
 
     # ---- building blocks
 
@@ -70,6 +71,7 @@ class ServedModel:
                 "channel": ch,
                 "current_daily_spend": float(self.current[c]),
                 "iroas": self.historical_iroas[ch],
+                "platform_reported_roas": self.platform_roas.get(ch),
                 "marginal_iroas": interval(marg[:, c]),
                 "observed_daily_spend": {"min": float(self.observed_min[c]), "max": float(self.observed_max[c])},
             }

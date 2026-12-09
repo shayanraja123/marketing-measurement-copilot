@@ -1,0 +1,5 @@
+# The Streamlit app is a thin client: it calls the live API, so it needs no modeling libraries.
+streamlit>=1.50,<2
+altair>=5,<6
+pandas>=2.2
+requests>=2.31

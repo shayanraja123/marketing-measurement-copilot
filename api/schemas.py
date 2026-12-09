@@ -28,6 +28,8 @@ class ChannelSummary(BaseModel):
     channel: Channel
     current_daily_spend: float = Field(description="Average daily spend over the current plan period, in USD")
     iroas: Interval = Field(description="Incremental revenue per $1 of spend over the training period")
+    platform_reported_roas: float | None = Field(
+        default=None, description="Revenue per $1 the ad platform itself reports (attributed, not incremental)")
     marginal_iroas: Interval = Field(description="Revenue from the next $1 per day at current spend")
     observed_daily_spend: ObservedRange = Field(description="Lowest and highest daily spend the model has seen")
 
