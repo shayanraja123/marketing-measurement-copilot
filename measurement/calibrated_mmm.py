@@ -119,7 +119,8 @@ def main() -> None:
     wrong = wrong_side_of_breakeven(summary["estimate"], truth)
     print(f"\nChannels on the wrong side of break-even: {', '.join(wrong) if wrong else 'none'} "
           f"(plain MMM: {int(plain_metrics['channels_wrong_side'])})")
-    print(f"Mean absolute error: {metrics['mean_abs_pct_error']:.0%} (plain MMM: {plain_metrics['mean_abs_pct_error']:.0%})")
+    print(f"Mean absolute error: {metrics['mean_abs_pct_error']:.0%} "
+          f"(plain MMM: {plain_metrics['mean_abs_pct_error']:.0%})")
     print(f"Truth inside the 94% interval: {int(table['truth inside interval'].sum())} of {len(CHANNELS)} channels")
 
     # ---- save and track

@@ -168,7 +168,8 @@ def main() -> None:
     print(f"Geo holdout {result['experiment_id']}: {exp.channel} off in {', '.join(exp.treatment_regions)}")
     print(f"Test {result['test_period'][0]} to {result['test_period'][1]}; "
           f"measured through {result['measurement_window'][1]} (includes the {POST_DAYS}-day adstock tail)\n")
-    print(f"Revenue lost:    ${est['revenue_lost']:>10,.0f}   95% CI ${ci['revenue_lost'][0]:,.0f} to ${ci['revenue_lost'][1]:,.0f}")
+    print(f"Revenue lost:    ${est['revenue_lost']:>10,.0f}   "
+          f"95% CI ${ci['revenue_lost'][0]:,.0f} to ${ci['revenue_lost'][1]:,.0f}")
     print(f"Lift:            {est['lift_pct']:>10.1%}   95% CI {ci['lift_pct'][0]:.1%} to {ci['lift_pct'][1]:.1%}")
     print(f"Spend withheld:  ${est['spend_withheld']:>10,.0f}")
     print(f"iROAS:           {est['iroas']:>10.2f}   95% CI {ci['iroas'][0]:.2f} to {ci['iroas'][1]:.2f}")

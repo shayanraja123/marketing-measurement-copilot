@@ -1,0 +1,19 @@
+# Files gcloud does NOT upload when deploying with `gcloud run deploy --source .`
+# Same idea as .dockerignore: only the small serving files need to reach Cloud Build.
+.gcloudignore
+.git/
+.gitignore
+.github/
+data/
+docs/
+results/
+warehouse/target/
+warehouse/logs/
+.tmp_dagster_home*/
+**/__pycache__/
+**/*.pyc
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store

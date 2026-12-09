@@ -15,12 +15,19 @@ Usage:
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 
 from measurement.budget_optimizer import (
-    BOUNDS, L_MAX, N_DRAWS, PLAN_DAYS, historical_iroas, load_posterior, regional_arrays, scales,
+    BOUNDS,
+    L_MAX,
+    N_DRAWS,
+    PLAN_DAYS,
+    historical_iroas,
+    load_posterior,
+    regional_arrays,
+    scales,
 )
 from measurement.data import CHANNELS, ROOT, load_mmm_daily
 
@@ -58,7 +65,7 @@ def main() -> None:
             "rows": int(len(df)),
             "posterior_draws": N_DRAWS,
             "adstock_l_max": L_MAX,
-            "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
         },
         "channels": CHANNELS,
         "geos": geos,

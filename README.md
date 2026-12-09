@@ -1,12 +1,17 @@
 # Marketing Measurement Copilot
 
+[![CI](https://github.com/shayanraja123/marketing-measurement-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/shayanraja123/marketing-measurement-copilot/actions/workflows/ci.yml)
+
 **Which ad dollars actually drive sales?** Every ad platform claims credit for the same purchases, so online brands
 overestimate what their ads do and put budget in the wrong places. This project is a prototype that estimates the
 true return on each channel, recommends budget shifts, and answers questions in plain English, with every number
 coming from a statistical model rather than an LLM.
 
-> **Status: Week 7 of 11.** Data foundation and measurement are done, and the model is served through a
-> FastAPI service in Docker. Next: CI/CD, cloud deployment and a Streamlit app.
+> **Status: Week 8 of 11.** Data foundation and measurement are done. The model is served by a FastAPI service,
+> live on Google Cloud Run and deployed automatically by GitHub Actions. Next: a Streamlit app, then the copilot.
+>
+> **Try the API:** https://marketing-measurement-api-418287038513.us-central1.run.app/docs (the first request
+> after a quiet spell takes a few seconds while the service starts).
 
 ## Why simulated data?
 
@@ -239,7 +244,7 @@ average, but budget decisions depend on the **ranking of marginal returns**, and
 correctly. TikTok shows why marginal matters: its *average* iROAS is estimated at 1.16 (profitable), but the *next*
 dollar returns only 0.90, so the optimizer moves money out of it.
 
-## Serving the model: API and Docker
+## Serving the model: API, Docker and Cloud Run
 
 The fitted regional MMM is 3.4 GB. The API doesn't need most of it, so
 `measurement/export_serving_artifact.py` exports just 1,000 posterior samples of each channel's response parameters,
@@ -257,7 +262,7 @@ they can't disagree. The ground truth is never exported.
 | `GET /model`, `GET /health` | What's being served, and a liveness check |
 
 Every answer flags spend levels outside what the brand has actually tried, where the model is extrapolating.
-Thirteen tests cover each endpoint, input validation, the extrapolation flag and the optimizer's constraints.
+Fifteen tests cover each endpoint, input validation, the extrapolation flag and the optimizer's constraints.
 
 ```bash
 uvicorn api.main:app --reload                          # local: http://127.0.0.1:8000/docs
@@ -265,12 +270,25 @@ docker build -t marketing-measurement-api .
 docker run --rm -p 8080:8080 marketing-measurement-api # container: http://127.0.0.1:8080/docs
 ```
 
+**Deployment.** The same image runs on **Google Cloud Run**, which scales to zero when idle, so the demo costs
+nothing between visits. GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
+
+1. **Lint and unit tests:** ruff, then the 27 simulator and API tests
+2. **Warehouse:** regenerates the raw data and runs `dbt build` on DuckDB, so a broken model or failed data test
+   blocks the release
+3. **Deploy** (pushes to `main` only, after both pass): Cloud Build builds the image, Cloud Run serves it, and a
+   smoke test checks that the live `/health` and `/optimize` work
+
+GitHub signs in to Google Cloud with **Workload Identity Federation**: a short-lived token that Google accepts only
+from this repository's main branch, so no service-account key exists to leak. The deployer has only the roles a
+source deploy needs. A cleanup rule keeps the 3 newest images. The one-time setup is `infra/setup_github_deploy.sh`.
+
 ## Quick start
 
 ```bash
 pip install -e ".[dev]"              # simulator, tests and dbt
 python -m simulator.generate         # writes data/raw/ and data/ground_truth/
-pytest -q                            # 25 tests: simulator and API
+pytest -q                            # 27 tests: simulator and API
 
 cd warehouse
 dbt build                            # 21 models and 110 data tests on a local DuckDB file
@@ -313,12 +331,14 @@ Change the seed or any channel's true parameters in `simulator/config.yaml` and 
 
 ```
 simulator/       synthetic brand, ground truth, export defects
-tests/           tests for the simulator
+tests/           tests for the simulator and the API
 warehouse/       dbt project: staging, marts, seeds, data tests and cross-database macros
 pipeline/        loader that uploads the raw files to BigQuery
 orchestration/   Dagster pipeline: assets, daily schedule, BigQuery publish job
 measurement/     baselines, Bayesian MMMs, geo experiment, CUPED, budget optimizer, grading, MLflow tracking
 api/             FastAPI service that serves the exported model
+infra/           one-time Google Cloud setup for automated deploys
+.github/         CI/CD workflow: lint, tests, dbt build, deploy to Cloud Run
 artifacts/       the 936 KB serving export of the regional MMM
 results/         each model's scorecard against the truth
 docs/images/     screenshots used in this README

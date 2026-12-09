@@ -80,9 +80,10 @@ def load_criteo() -> pd.DataFrame:
                     f"  2. Files and versions -> criteo-research-uplift-v2.1.csv.gz -> download\n"
                     f"  3. Move the file to {CSV_PATH}\n"
                     f"  4. Run this command again\n"
-                )
+                ) from error
         print("Converting to Parquet (one time, about a minute) ...")
-        dtypes = {f: "float32" for f in FEATURES} | {c: "int8" for c in ["treatment", "conversion", "visit", "exposure"]}
+        flags = ["treatment", "conversion", "visit", "exposure"]
+        dtypes = {f: "float32" for f in FEATURES} | {c: "int8" for c in flags}
         pd.read_csv(CSV_PATH, dtype=dtypes).to_parquet(PARQUET_PATH, index=False)
     return pd.read_parquet(PARQUET_PATH)
 
@@ -244,8 +245,9 @@ def main() -> None:
     print("Randomization check (pre-test features should match across groups):")
     balance = balance_check(df, rng)
     worst = sorted(balance["smd"].items(), key=lambda kv: -abs(kv[1]))[:4]
-    print(f"  largest feature differences (in SDs): " + ", ".join(f"{k} {v:+.3f}" for k, v in worst))
-    print(f"  for scale, a difference of {2 * balance['smd_standard_error']:.3f} SD would already be statistically detectable")
+    print("  largest feature differences (in SDs): " + ", ".join(f"{k} {v:+.3f}" for k, v in worst))
+    print(f"  for scale, a difference of {2 * balance['smd_standard_error']:.3f} SD "
+          "would already be statistically detectable")
     print(f"  can a model predict who was treated? AUC {balance['treatment_auc']:.3f} (0.500 = balanced)\n")
     results["balance_check"] = balance
     for outcome in ["visit", "conversion"]:

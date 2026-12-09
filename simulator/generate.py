@@ -334,7 +334,11 @@ def simulate(cfg: dict) -> SimulationResult:
     price_history = price_history.drop(columns="changed_on_day")
 
     region_table = pd.DataFrame(
-        {"region": regions, "region_name": [r.replace("_", " ").title() for r in regions], "timezone": "America/Phoenix"}
+        {
+            "region": regions,
+            "region_name": [r.replace("_", " ").title() for r in regions],
+            "timezone": "America/Phoenix",
+        }
     )
     experiments = pd.DataFrame(
         [
@@ -408,10 +412,16 @@ def simulate(cfg: dict) -> SimulationResult:
 
     frames = []
     for r, region in enumerate(regions):
-        frames.append(pd.DataFrame({"date": dates.date, "region": region, "channel": "baseline", "expected_revenue": base_rev[:, r]}))
+        frames.append(
+            pd.DataFrame(
+                {"date": dates.date, "region": region, "channel": "baseline", "expected_revenue": base_rev[:, r]}
+            )
+        )
         for name in channels:
             frames.append(
-                pd.DataFrame({"date": dates.date, "region": region, "channel": name, "expected_revenue": inc_rev[name][:, r]})
+                pd.DataFrame(
+                    {"date": dates.date, "region": region, "channel": name, "expected_revenue": inc_rev[name][:, r]}
+                )
             )
     contributions = pd.concat(frames, ignore_index=True)
     contributions["expected_revenue"] = contributions.expected_revenue.round(4)

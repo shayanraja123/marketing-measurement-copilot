@@ -205,7 +205,8 @@ def main() -> None:
 
     print("Check: rebuilt iROAS vs what PyMC-Marketing reported for the same model")
     for ch, lib, mine in zip(CHANNELS, library, rebuilt):
-        print(f"  {ch:<12} library {lib:5.2f}   rebuilt {mine:5.2f}   ({mine / lib - 1:+.1%}, {mine - lib:+.3f} per $1)")
+        print(f"  {ch:<12} library {lib:5.2f}   rebuilt {mine:5.2f}   "
+              f"({mine / lib - 1:+.1%}, {mine - lib:+.3f} per $1)")
     print(f"  scaling: {'per region' if per_geo else 'one scale for all regions'}; "
           f"rule: within {VALIDATION_TOLERANCE:.0%} or ${VALIDATION_ABS_TOLERANCE:.2f} per $1 -> "
           f"{'PASS' if passed else 'FAIL'}\n")

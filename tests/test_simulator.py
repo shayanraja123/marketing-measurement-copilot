@@ -6,7 +6,7 @@ Run with:  pytest -q
 from __future__ import annotations
 
 import copy
-from functools import lru_cache
+from functools import cache
 
 import numpy as np
 import pandas as pd
@@ -17,7 +17,7 @@ from simulator.messiness import DEFECTS, PLATFORM_EXPORTS, build_exports
 SEED = 7
 
 
-@lru_cache(maxsize=None)
+@cache
 def full_run():
     return simulate(load_config())
 
@@ -31,7 +31,7 @@ def small_config(n_days: int = 200) -> dict:
     return cfg
 
 
-@lru_cache(maxsize=None)
+@cache
 def small_run():
     return simulate(small_config())
 

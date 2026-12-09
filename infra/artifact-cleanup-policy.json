@@ -1,0 +1,12 @@
+[
+  {
+    "name": "keep-3-newest-images",
+    "action": {"type": "Keep"},
+    "mostRecentVersions": {"keepCount": 3}
+  },
+  {
+    "name": "delete-older-images",
+    "action": {"type": "Delete"},
+    "condition": {"tagState": "any"}
+  }
+]

@@ -44,6 +44,12 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+# B905 wants zip(..., strict=True). Our zips pair arrays that share a length by construction,
+# and some (pairs of neighbours, zip(x, x[1:])) are uneven on purpose.
+ignore = ["B905"]
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
 
 [tool.dagster]
 module_name = "orchestration.definitions"

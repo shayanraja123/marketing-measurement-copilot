@@ -1,11 +1,11 @@
 """Request and response shapes. FastAPI uses these to validate input and to document the API at /docs."""
 
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, Field, model_validator
 
 
-class Channel(str, Enum):
+class Channel(StrEnum):
     paid_search = "paid_search"
     paid_social = "paid_social"
     tiktok = "tiktok"

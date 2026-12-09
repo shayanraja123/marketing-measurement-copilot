@@ -1,0 +1,107 @@
+# CI/CD: every push and pull request is linted and tested; a push to main that passes is deployed to Cloud Run.
+#
+# Deploying needs no stored key. GitHub proves who it is with a short-lived token (Workload Identity Federation),
+# and Google only accepts tokens from this repository's main branch. One-time setup: infra/setup_github_deploy.sh
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the older run
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_ID: marketing-measurement-515620
+  REGION: us-central1
+  SERVICE: marketing-measurement-api
+
+jobs:
+  test:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            api/requirements.txt
+      # Only what the tests need, not the full dev stack (PyMC, Dagster, ...)
+      - name: Install
+        run: pip install -e . -r api/requirements.txt pytest httpx ruff
+      - name: Lint
+        run: ruff check .
+      - name: Tests (simulator and API)
+        run: pytest -q
+
+  warehouse:
+    name: dbt build on DuckDB
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: pip install -e . "dbt-core>=1.9,<1.11" "dbt-duckdb>=1.9,<1.11"
+      - name: Generate the simulated raw data
+        run: python -m simulator.generate
+      - name: Build and test every model
+        working-directory: warehouse
+        run: dbt build --profiles-dir .
+
+  deploy:
+    name: Deploy API to Cloud Run
+    needs: [test, warehouse]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # lets the job ask GitHub for the token that Google checks
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false   # never stop a deploy halfway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/418287038513/locations/global/workloadIdentityPools/github/providers/github-repo
+          service_account: github-deployer@marketing-measurement-515620.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      # Same command as a manual deploy. Public access was set on the first deploy and carries over.
+      - name: Build and deploy
+        run: |
+          gcloud run deploy "$SERVICE" --source . --project "$PROJECT_ID" --region "$REGION" \
+            --memory 512Mi --max-instances 1 --quiet
+      # Fail the run if the live service isn't healthy or its optimizer breaks the budget
+      - name: Smoke test the live API
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" \
+            --format 'value(status.url)')
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$URL/health"
+          echo
+          curl --fail --silent --show-error -X POST "$URL/optimize" -H "Content-Type: application/json" -d '{}' \
+            | python3 -c '
+          import json, sys
+          r = json.load(sys.stdin)
+          plan = r["recommended_daily_spend"]
+          assert abs(sum(plan.values()) - r["daily_budget"]["current"]) < 1, "plan does not match the budget"
+          print("optimize OK:", {ch: round(v) for ch, v in plan.items()})
+          '
+          echo "Live at $URL/docs"

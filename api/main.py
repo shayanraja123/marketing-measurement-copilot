@@ -8,8 +8,14 @@ from fastapi import FastAPI, HTTPException, Query
 
 from api.model import get_model
 from api.schemas import (
-    Channel, ChannelSummary, ModelInfo, OptimizeRequest, OptimizeResponse, ResponseCurve,
-    ScenarioRequest, ScenarioResponse,
+    Channel,
+    ChannelSummary,
+    ModelInfo,
+    OptimizeRequest,
+    OptimizeResponse,
+    ResponseCurve,
+    ScenarioRequest,
+    ScenarioResponse,
 )
 
 app = FastAPI(
@@ -43,7 +49,9 @@ def channels() -> list[dict]:
 @app.get("/channels/{channel}/response-curve", response_model=ResponseCurve)
 def response_curve(
     channel: Channel,
-    max_spend: float | None = Query(default=None, gt=0, description="Highest daily spend to show (default: 2x current)"),
+    max_spend: float | None = Query(
+        default=None, gt=0, description="Highest daily spend to show (default: 2x current)"
+    ),
     points: int = Query(default=25, ge=2, le=200, description="Number of points on the curve"),
 ) -> dict:
     """Incremental revenue per day at each daily spend level, other channels held at the current plan."""
