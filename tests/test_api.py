@@ -63,6 +63,15 @@ def test_cutting_spend_lowers_revenue():
     assert result["probability_revenue_increases"] < 0.5
 
 
+def test_more_spend_raises_revenue_but_need_not_pay_off():
+    # TikTok's next dollar returns about $0.90: revenue goes up, but not by enough to cover the spend
+    result = client.post("/scenarios", json={"daily_spend": {"tiktok": 1221}}).json()
+    assert result["probability_revenue_increases"] > 0.99
+    assert result["probability_pays_off"] < 0.5
+    display = client.post("/scenarios", json={"daily_spend": {"display": 1235}}).json()
+    assert display["probability_pays_off"] < 0.05
+
+
 def test_extreme_spend_is_flagged_as_extrapolation():
     result = client.post("/scenarios", json={"daily_spend": {"email": 50_000}}).json()
     assert result["extrapolating"] is True

@@ -79,7 +79,10 @@ class ScenarioResponse(BaseModel):
     channels: list[ChannelChange]
     total_revenue_change_per_day: Interval
     spend_change_per_day: float
-    probability_revenue_increases: float
+    probability_revenue_increases: float = Field(
+        description="Share of posterior samples where revenue rises. Near 1 whenever spend only goes up")
+    probability_pays_off: float = Field(
+        description="Share of posterior samples where the revenue change exceeds the spend change")
     extrapolating: bool
 
 

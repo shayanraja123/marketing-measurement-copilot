@@ -105,6 +105,8 @@ class ServedModel:
             "total_revenue_change_per_day": interval(total),
             "spend_change_per_day": float(spend.sum() - self.current.sum()),
             "probability_revenue_increases": float((total > 0).mean()),
+            # The question a marketer asks: does the extra revenue cover the extra spend?
+            "probability_pays_off": float((total > spend.sum() - self.current.sum()).mean()),
             "extrapolating": any(flags.values()),
         }
 

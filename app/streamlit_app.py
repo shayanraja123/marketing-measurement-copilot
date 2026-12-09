@@ -92,6 +92,11 @@ def interval_text(iv: dict, fmt: str = "{:.2f}") -> str:
     return f"{fmt.format(iv['low'])} to {fmt.format(iv['high'])}"
 
 
+def pays_off_text(result: dict) -> str:
+    p = result.get("probability_pays_off")  # missing only while an older API is still deployed
+    return chance(p) if p is not None else "n/a"
+
+
 def verdict(iv: dict) -> str:
     """Is $1 of this channel worth more than $1? Only a call when the whole 94% interval agrees."""
     if iv["low"] > 1:
@@ -269,7 +274,9 @@ with tab_whatif:
             c2.metric("Revenue change", f"{money(rev['estimate'], signed=True)}/day",
                       help=f"94% interval: {money(rev['low'], True)} to {money(rev['high'], True)} per day")
             c3.metric("Revenue minus spend change", f"{money(rev['estimate'] - extra_spend, signed=True)}/day")
-            c4.metric("Chance revenue goes up", chance(result["probability_revenue_increases"]))
+            c4.metric("Chance it pays for itself", pays_off_text(result),
+                      help="Share of the model's 1,000 posterior samples in which the revenue change is larger "
+                           "than the spend change")
             st.caption(f"Revenue change, 94% interval: {money(rev['low'], True)} to {money(rev['high'], True)} "
                        "per day.")
             if result["extrapolating"]:
@@ -314,7 +321,9 @@ with tab_optimize:
             c1.metric("Expected revenue change", f"{money(rev['estimate'], signed=True)}/day",
                       help=f"94% interval: {money(rev['low'], True)} to {money(rev['high'], True)} per day")
             c2.metric("Spend change", f"{money(extra_spend, signed=True)}/day")
-            c3.metric("Chance revenue goes up", chance(result["probability_revenue_increases"]))
+            c3.metric("Chance it pays for itself", pays_off_text(result),
+                      help="Share of the model's 1,000 posterior samples in which the revenue change is larger "
+                           "than the spend change")
 
             alloc = pd.DataFrame([
                 {"Channel": name(c["channel"]), "Plan": plan_name, "Daily spend": value}

@@ -7,11 +7,13 @@ overestimate what their ads do and put budget in the wrong places. This project 
 true return on each channel, recommends budget shifts, and answers questions in plain English, with every number
 coming from a statistical model rather than an LLM.
 
-> **Status: Week 8 of 11.** Data foundation and measurement are done. The model is served by a FastAPI service,
-> live on Google Cloud Run and deployed automatically by GitHub Actions. Next: a Streamlit app, then the copilot.
+> **Status: Week 8 of 11.** Data foundation, measurement and production are done: the model is served by a
+> FastAPI service on Google Cloud Run, deployed automatically by GitHub Actions, with a Streamlit front end.
+> Next: the copilot.
 >
-> **Try the API:** https://marketing-measurement-api-418287038513.us-central1.run.app/docs (the first request
-> after a quiet spell takes a few seconds while the service starts).
+> **Try it:** [the app](https://marketing-measurement-copilot.streamlit.app) ·
+> [the API](https://marketing-measurement-api-418287038513.us-central1.run.app/docs)
+> (the first visit after a quiet spell takes a few seconds while the services start)
 
 ## Why simulated data?
 
@@ -262,7 +264,7 @@ they can't disagree. The ground truth is never exported.
 | `GET /model`, `GET /health` | What's being served, and a liveness check |
 
 Every answer flags spend levels outside what the brand has actually tried, where the model is extrapolating.
-Fifteen tests cover each endpoint, input validation, the extrapolation flag and the optimizer's constraints.
+Sixteen tests cover each endpoint, input validation, the extrapolation flag and the optimizer's constraints.
 
 ```bash
 uvicorn api.main:app --reload                          # local: http://127.0.0.1:8000/docs
@@ -273,7 +275,7 @@ docker run --rm -p 8080:8080 marketing-measurement-api # container: http://127.0
 **Deployment.** The same image runs on **Google Cloud Run**, which scales to zero when idle, so the demo costs
 nothing between visits. GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
 
-1. **Lint and unit tests:** ruff, then the 27 simulator and API tests
+1. **Lint and unit tests:** ruff, then the 28 simulator and API tests
 2. **Warehouse:** regenerates the raw data and runs `dbt build` on DuckDB, so a broken model or failed data test
    blocks the release
 3. **Deploy** (pushes to `main` only, after both pass): Cloud Build builds the image, Cloud Run serves it, and a
@@ -285,14 +287,18 @@ source deploy needs. A cleanup rule keeps the 3 newest images. The one-time setu
 
 ## The app
 
-A Streamlit app (`app/streamlit_app.py`) puts the API in front of non-technical users. It is a thin client: every
+A Streamlit app (`app/streamlit_app.py`, live at
+[marketing-measurement-copilot.streamlit.app](https://marketing-measurement-copilot.streamlit.app)) puts the API in
+front of non-technical users. It is a thin client: every
 number comes from the live API, so the app needs no modeling libraries and can't drift from the model.
 
 - **What each channel returns:** platform-reported ROAS next to the model's iROAS and its 94% interval, with a
   verdict only where the whole interval is on one side of break-even
 - **Diminishing returns:** each channel's response curve, with the spend range the brand has actually tried shaded,
   so extrapolation is visible
-- **What if?:** set any daily plan and see the revenue change, its interval and the chance it pays off
+- **What if?:** set any daily plan and see the revenue change, its interval and the chance the change pays for
+  itself (extra revenue above extra spend). "Will revenue go up?" is the wrong question: in this model more spend
+  always adds some revenue
 - **Recommended budget:** the optimizer for any total budget and per-channel limits
 
 ```bash
@@ -306,7 +312,7 @@ API_URL=http://127.0.0.1:8000 streamlit run app/streamlit_app.py    # or a local
 ```bash
 pip install -e ".[dev]"              # simulator, tests and dbt
 python -m simulator.generate         # writes data/raw/ and data/ground_truth/
-pytest -q                            # 27 tests: simulator and API
+pytest -q                            # 28 tests: simulator and API
 
 cd warehouse
 dbt build                            # 21 models and 110 data tests on a local DuckDB file
