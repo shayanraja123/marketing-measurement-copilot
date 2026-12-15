@@ -28,3 +28,7 @@ __pycache__/
 # secrets
 .env
 .streamlit/secrets.toml
+
+# local AI-assistant folders
+.agents/
+.claude/
