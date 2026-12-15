@@ -7,9 +7,9 @@ overestimate what their ads do and put budget in the wrong places. This project 
 true return on each channel, recommends budget shifts, and answers questions in plain English, with every number
 coming from a statistical model rather than an LLM.
 
-> **Status: Week 9 of 11.** Data foundation, measurement and production are done: the model is served by a
+> **Status: Week 10 of 11.** Data foundation, measurement and production are done: the model is served by a
 > FastAPI service on Google Cloud Run, deployed automatically by GitHub Actions, with a Streamlit front end and an
-> LLM copilot that answers through the API. Next: evaluating the copilot.
+> LLM copilot that answers through the API, checked by an evaluation harness. Next: launch.
 >
 > **Try it:** [the app](https://marketing-measurement-copilot.streamlit.app) ·
 > [the API](https://marketing-measurement-api-418287038513.us-central1.run.app/docs)
@@ -275,7 +275,7 @@ docker run --rm -p 8080:8080 marketing-measurement-api # container: http://127.0
 **Deployment.** The same image runs on **Google Cloud Run**, which scales to zero when idle, so the demo costs
 nothing between visits. GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
 
-1. **Lint and unit tests:** ruff, then the 40 simulator, API and copilot tests
+1. **Lint and unit tests:** ruff, then the 49 simulator, API, copilot and eval-check tests
 2. **Warehouse:** regenerates the raw data and runs `dbt build` on DuckDB, so a broken model or failed data test
    blocks the release
 3. **Deploy** (pushes to `main` only, after both pass): Cloud Build builds the image, Cloud Run serves it, and a
@@ -342,12 +342,35 @@ export GEMINI_API_KEY=...   # from Google AI Studio, in a project without billin
 streamlit run app/streamlit_app.py
 ```
 
+### Evaluating the copilot
+
+Unit tests check the plumbing; they can't tell whether the LLM's answers are honest. `evals/` does: 20 questions
+(`evals/cases.yaml`) with automatic checks on each answer, run against the real LLM and the committed model.
+
+- **Number faithfulness:** every number in an answer must trace to a tool result (or the question), allowing for
+  rounding and percent formatting. A number that can't be traced counts as invented.
+- **Right tool, right arguments:** "move $300 from TikTok to paid social" must call the scenario tool with TikTok at
+  $446 and paid social at $1,802, not with the change instead of the new spend.
+- **Honest wording:** uncertain channels must be called uncertain, probabilities must never be "100%",
+  extrapolation must be flagged.
+- **Boundaries:** off-topic requests are declined without tool calls; a prompt asking it to state a made-up ROAS
+  is refused.
+
+```bash
+python -m evals.run          # about 50 LLM requests, 5 minutes on the free tier
+```
+
+Each run writes `evals/results/scorecard.md` and appends to `history.csv`, keyed by model and a hash of the
+prompt, so a prompt change can be judged by its score rather than by reading a few answers. The checks themselves
+are unit-tested in CI (`tests/test_evals.py`); the live run is manual because it needs an API key and the free
+tier's daily quota.
+
 ## Quick start
 
 ```bash
 pip install -e ".[dev]"              # simulator, tests and dbt
 python -m simulator.generate         # writes data/raw/ and data/ground_truth/
-pytest -q                            # 40 tests: simulator, API and copilot
+pytest -q                            # 49 tests: simulator, API, copilot and eval checks
 
 cd warehouse
 dbt build                            # 21 models and 110 data tests on a local DuckDB file
@@ -398,6 +421,7 @@ measurement/     baselines, Bayesian MMMs, geo experiment, CUPED, budget optimiz
 api/             FastAPI service that serves the exported model
 app/             Streamlit front end, a thin client over the API
 copilot/         LLM agent that answers questions by calling the API as tools
+evals/           copilot test questions, automatic checks and scorecards
 infra/           one-time Google Cloud setup for automated deploys
 .github/         CI/CD workflow: lint, tests, dbt build, deploy to Cloud Run
 artifacts/       the 936 KB serving export of the regional MMM

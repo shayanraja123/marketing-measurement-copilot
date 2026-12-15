@@ -211,13 +211,15 @@ with tab_copilot:
                     st.markdown(message["text"])
                     show_working(message.get("tool_calls", []))
 
+        examples = st.empty()  # cleared as soon as a question is asked, so it never shows under an answer
         if not chat:
-            st.caption("Try one of these:")
-            cols = st.columns(len(EXAMPLES))
-            for col, example in zip(cols, EXAMPLES):
-                if col.button(example, width="stretch"):
-                    st.session_state.pending_question = example
-                    st.rerun()
+            with examples.container():
+                st.caption("Try one of these:")
+                cols = st.columns(len(EXAMPLES))
+                for col, example in zip(cols, EXAMPLES):
+                    if col.button(example, width="stretch"):
+                        st.session_state.pending_question = example
+                        st.rerun()
 
         asked = sum(m["role"] == "user" for m in chat)
         typed = st.chat_input("Ask about channels, returns or budget", disabled=asked >= QUESTION_LIMIT)
@@ -226,6 +228,7 @@ with tab_copilot:
             st.info(f"This demo allows {QUESTION_LIMIT} questions per visit, because the free LLM tier is "
                     "shared. Reload the page to start over.")
         elif question:
+            examples.empty()
             chat.append({"role": "user", "text": question})
             with conversation, st.chat_message("user"):
                 st.markdown(question)

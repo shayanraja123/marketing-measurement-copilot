@@ -36,7 +36,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["simulator", "pipeline", "orchestration", "measurement", "api", "copilot"]
+packages = ["simulator", "pipeline", "orchestration", "measurement", "api", "copilot", "evals"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
