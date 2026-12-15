@@ -27,3 +27,4 @@ __pycache__/
 
 # secrets
 .env
+.streamlit/secrets.toml

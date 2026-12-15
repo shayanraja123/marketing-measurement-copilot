@@ -40,10 +40,10 @@ jobs:
             api/requirements.txt
       # Only what the tests need, not the full dev stack (PyMC, Dagster, ...)
       - name: Install
-        run: pip install -e . -r api/requirements.txt pytest httpx ruff
+        run: pip install -e . -r api/requirements.txt pytest httpx ruff "google-genai>=1.30,<2"
       - name: Lint
         run: ruff check .
-      - name: Tests (simulator and API)
+      - name: Tests (simulator, API and copilot)
         run: pytest -q
 
   warehouse:

@@ -9,11 +9,18 @@ Point it at another API (e.g. a local one):   API_URL=http://127.0.0.1:8000 stre
 
 import json
 import os
+import sys
+from pathlib import Path
 
 import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
+
+# Streamlit runs this file from app/, so make the repository's packages (copilot/) importable
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from copilot.agent import Copilot, CopilotError, RateLimited  # noqa: E402
+from copilot.tools import http_caller  # noqa: E402
 
 DEFAULT_API_URL = "https://marketing-measurement-api-418287038513.us-central1.run.app"
 REPO_URL = "https://github.com/shayanraja123/marketing-measurement-copilot"
@@ -26,14 +33,19 @@ PLATFORM_COLOR = "#f47230"  # what the platforms claim
 MUTED = "#9c9c9c"           # reference lines and the current plan
 
 
-def api_url() -> str:
-    url = os.environ.get("API_URL")
-    if not url:
+def setting(name: str) -> str | None:
+    """From an environment variable, else Streamlit secrets (the app's settings on Streamlit Cloud)."""
+    value = os.environ.get(name)
+    if not value:
         try:
-            url = st.secrets.get("API_URL")
-        except Exception:  # no secrets file: fine, use the default
-            url = None
-    return (url or DEFAULT_API_URL).rstrip("/")
+            value = st.secrets.get(name)
+        except Exception:  # no secrets file: fine
+            value = None
+    return value
+
+
+def api_url() -> str:
+    return (setting("API_URL") or DEFAULT_API_URL).rstrip("/")
 
 
 class ApiError(Exception):
@@ -152,8 +164,90 @@ order = summary["Channel"].tolist()
 current_plan = dict(zip(summary["channel"], summary["spend"]))
 total_budget = float(summary["spend"].sum())
 
-tab_returns, tab_curves, tab_whatif, tab_optimize = st.tabs(
-    ["What each channel returns", "Diminishing returns", "What if?", "Recommended budget"])
+tab_copilot, tab_returns, tab_curves, tab_whatif, tab_optimize = st.tabs(
+    ["Ask the copilot", "What each channel returns", "Diminishing returns", "What if?", "Recommended budget"])
+
+# ---- 0. copilot
+
+QUESTION_LIMIT = 15  # per visit: the free LLM tier is shared by every visitor
+EXAMPLES = [
+    "Which channels deserve more budget, and which less?",
+    "Should I move $300 a day from TikTok to paid social?",
+    "Why is the platform's ROAS so different from the model's?",
+    "What's the best split of a $6,000 daily budget?",
+]
+
+
+def show_working(tool_calls: list) -> None:
+    if not tool_calls:
+        return
+    with st.expander(f"How I got this: {len(tool_calls)} call{'s' if len(tool_calls) != 1 else ''} to the model"):
+        for call in tool_calls:
+            st.markdown(f"**{call.name}**" + (f"  `{json.dumps(call.args)}`" if call.args else ""))
+            st.json(call.result, expanded=False)
+
+
+with tab_copilot:
+    st.subheader("Ask in plain English")
+    st.markdown(
+        "The copilot is an LLM that answers by calling the same model API as the other tabs. Every number it "
+        "gives comes from those calls, and you can check them under **How I got this**."
+    )
+    gemini_key = setting("GEMINI_API_KEY")
+    if not gemini_key:
+        st.info("The copilot is switched off here: no GEMINI_API_KEY is set. The other tabs still work.")
+    else:
+        if "copilot" not in st.session_state:
+            st.session_state.copilot = Copilot(api=http_caller(api_url()), api_key=gemini_key,
+                                               model=setting("GEMINI_MODEL"))
+            st.session_state.chat = []
+        chat = st.session_state.chat
+
+        # The conversation goes in this container, so new messages appear above the input box, not below it
+        conversation = st.container()
+        with conversation:
+            for message in chat:
+                with st.chat_message(message["role"]):
+                    st.markdown(message["text"])
+                    show_working(message.get("tool_calls", []))
+
+        if not chat:
+            st.caption("Try one of these:")
+            cols = st.columns(len(EXAMPLES))
+            for col, example in zip(cols, EXAMPLES):
+                if col.button(example, width="stretch"):
+                    st.session_state.pending_question = example
+                    st.rerun()
+
+        asked = sum(m["role"] == "user" for m in chat)
+        typed = st.chat_input("Ask about channels, returns or budget", disabled=asked >= QUESTION_LIMIT)
+        question = typed or st.session_state.pop("pending_question", None)
+        if asked >= QUESTION_LIMIT:
+            st.info(f"This demo allows {QUESTION_LIMIT} questions per visit, because the free LLM tier is "
+                    "shared. Reload the page to start over.")
+        elif question:
+            chat.append({"role": "user", "text": question})
+            with conversation, st.chat_message("user"):
+                st.markdown(question)
+            with conversation, st.chat_message("assistant"):
+                try:
+                    with st.spinner("Checking the model ..."):
+                        answer = st.session_state.copilot.ask(question)
+                except RateLimited as error:
+                    chat.pop()
+                    st.warning(str(error))
+                except CopilotError as error:
+                    chat.pop()
+                    st.error(str(error))
+                else:
+                    st.markdown(answer.text)
+                    show_working(answer.tool_calls)
+                    chat.append({"role": "assistant", "text": answer.text, "tool_calls": answer.tool_calls})
+
+        if chat and st.button("Clear the conversation"):
+            st.session_state.chat = []
+            st.session_state.copilot.reset()
+            st.rerun()
 
 # ---- 1. platform-reported vs model
 

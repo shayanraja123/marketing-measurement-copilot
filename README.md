@@ -7,9 +7,9 @@ overestimate what their ads do and put budget in the wrong places. This project 
 true return on each channel, recommends budget shifts, and answers questions in plain English, with every number
 coming from a statistical model rather than an LLM.
 
-> **Status: Week 8 of 11.** Data foundation, measurement and production are done: the model is served by a
-> FastAPI service on Google Cloud Run, deployed automatically by GitHub Actions, with a Streamlit front end.
-> Next: the copilot.
+> **Status: Week 9 of 11.** Data foundation, measurement and production are done: the model is served by a
+> FastAPI service on Google Cloud Run, deployed automatically by GitHub Actions, with a Streamlit front end and an
+> LLM copilot that answers through the API. Next: evaluating the copilot.
 >
 > **Try it:** [the app](https://marketing-measurement-copilot.streamlit.app) ·
 > [the API](https://marketing-measurement-api-418287038513.us-central1.run.app/docs)
@@ -275,7 +275,7 @@ docker run --rm -p 8080:8080 marketing-measurement-api # container: http://127.0
 **Deployment.** The same image runs on **Google Cloud Run**, which scales to zero when idle, so the demo costs
 nothing between visits. GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
 
-1. **Lint and unit tests:** ruff, then the 28 simulator and API tests
+1. **Lint and unit tests:** ruff, then the 40 simulator, API and copilot tests
 2. **Warehouse:** regenerates the raw data and runs `dbt build` on DuckDB, so a broken model or failed data test
    blocks the release
 3. **Deploy** (pushes to `main` only, after both pass): Cloud Build builds the image, Cloud Run serves it, and a
@@ -307,12 +307,47 @@ streamlit run app/streamlit_app.py                                  # uses the l
 API_URL=http://127.0.0.1:8000 streamlit run app/streamlit_app.py    # or a local one
 ```
 
+## The copilot
+
+The app's first tab is a copilot: ask *"Should I move $300 a day from TikTok to paid social?"* in plain English
+and an LLM (Google Gemini, free tier) answers by calling the API as tools.
+
+**The LLM never supplies a number.** It has five tools (`copilot/tools.py`), one per API endpoint: channel
+summary, response curve, scenario, optimizer and model info. Its instructions (`copilot/prompts.py`) require every
+number to come from a tool result, uncertainty to be stated, the probability a change pays for itself to be
+given, and extrapolation to be flagged. The app shows each answer's tool calls and their results under
+**How I got this**, so any number can be checked.
+
+Design choices:
+- **The loop is written out** (`copilot/agent.py`) rather than left to the SDK's automatic function calling, so
+  every call and result is recorded for display and for evaluation.
+- **Judgments are computed in code, not by the LLM.** Each channel comes with a verdict (profitable, losing money
+  or uncertain, called only when the whole 94% interval is on one side of break-even), plans state each channel's
+  change from today, and probabilities above 99% are reported as ">0.99". Early tests showed why: the LLM called
+  a channel "safely above break-even" when its interval ran from 0.66 to 1.63, and described a channel that a plan
+  cut as one it "shifts funds to".
+- **Tool results are trimmed** (rounded, curves thinned to about 10 points) to keep each question cheap, which
+  matters on a rate-limited free tier.
+- **Follow-ups keep context but not tool traffic:** earlier questions and answers are sent again, the raw tool
+  results are not.
+- **Failure is handled, not hidden:** brief outages of the free LLM service (5xx) are retried twice with a short
+  wait, a rate limit becomes "busy, try again in a minute", a tool error goes back to the LLM so it can correct
+  its call, and a question stops after 6 LLM calls.
+
+Twelve tests (`tests/test_copilot.py`) run the tools against the real model and the loop against a scripted fake LLM,
+so they need no API key or network.
+
+```bash
+export GEMINI_API_KEY=...   # from Google AI Studio, in a project without billing (free tier)
+streamlit run app/streamlit_app.py
+```
+
 ## Quick start
 
 ```bash
 pip install -e ".[dev]"              # simulator, tests and dbt
 python -m simulator.generate         # writes data/raw/ and data/ground_truth/
-pytest -q                            # 28 tests: simulator and API
+pytest -q                            # 40 tests: simulator, API and copilot
 
 cd warehouse
 dbt build                            # 21 models and 110 data tests on a local DuckDB file
@@ -349,19 +384,20 @@ Change the seed or any channel's true parameters in `simulator/config.yaml` and 
 | 1 to 3 | Data foundation | Simulator, dbt models on BigQuery (star schema, SCD2, tests), Dagster schedule |
 | 4 to 6 | Measurement | Bayesian media mix model, geo-lift and CUPED experiments, lift-test calibration, budget optimizer |
 | 7 to 8 | Production | FastAPI service in Docker, CI/CD with GitHub Actions, deployed on Cloud Run, Streamlit demo |
-| 9 to 11 | Copilot | Tool-calling agent over the API, RAG over the team's reports and notes, evaluation harness in CI |
+| 9 to 11 | Copilot | Tool-calling agent over the API, evaluation harness, launch |
 
 ## Repository layout
 
 ```
 simulator/       synthetic brand, ground truth, export defects
-tests/           tests for the simulator and the API
+tests/           tests for the simulator, the API and the copilot
 warehouse/       dbt project: staging, marts, seeds, data tests and cross-database macros
 pipeline/        loader that uploads the raw files to BigQuery
 orchestration/   Dagster pipeline: assets, daily schedule, BigQuery publish job
 measurement/     baselines, Bayesian MMMs, geo experiment, CUPED, budget optimizer, grading, MLflow tracking
 api/             FastAPI service that serves the exported model
 app/             Streamlit front end, a thin client over the API
+copilot/         LLM agent that answers questions by calling the API as tools
 infra/           one-time Google Cloud setup for automated deploys
 .github/         CI/CD workflow: lint, tests, dbt build, deploy to Cloud Run
 artifacts/       the 936 KB serving export of the regional MMM
@@ -369,5 +405,3 @@ results/         each model's scorecard against the truth
 docs/images/     screenshots used in this README
 data/            generated, not committed: raw/, ground_truth/, warehouse.duckdb
 ```
-
-More folders arrive with each phase: `copilot/`.
