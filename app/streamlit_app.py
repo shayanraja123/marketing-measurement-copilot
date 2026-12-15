@@ -244,6 +244,9 @@ with tab_copilot:
                     st.error(str(error))
                 else:
                     st.markdown(answer.text)
+                    if answer.unverified_numbers:
+                        st.warning("These numbers could not be traced to the model: "
+                                   f"{', '.join(answer.unverified_numbers)}. Treat them with caution.")
                     show_working(answer.tool_calls)
                     chat.append({"role": "assistant", "text": answer.text, "tool_calls": answer.tool_calls})
 

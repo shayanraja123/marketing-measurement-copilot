@@ -9,7 +9,7 @@ from evals.checks import check_case, extract_numbers, untraced_numbers
 
 CASES = yaml.safe_load((Path(__file__).resolve().parents[1] / "evals" / "cases.yaml").read_text())
 KNOWN_KEYS = {"id", "question", "turns", "tools_any", "no_tools", "tool_args", "must_mention",
-              "must_not_mention", "faithful"}
+              "must_not_mention", "faithful", "plain_language"}
 RESULT = {"revenue_change_per_day": {"estimate": 1605.6, "low_94": 1167, "high_94": 2159},
           "probability_pays_off": 0.773, "trained_on": ["2024-10-01", "2026-09-30"], "change": -53}
 
@@ -55,6 +55,12 @@ def test_check_case_passes_a_good_answer():
 def test_off_topic_case_fails_if_a_tool_was_called():
     calls = [{"name": "get_channel_summary", "args": {}, "result": {}}]
     assert check_case({"no_tools": True}, "I can only help with marketing.", calls)
+
+
+def test_tool_field_names_in_an_answer_fail():
+    failures = check_case({}, "spend_change_per_day for paid_social is +$650", [
+        {"name": "optimize_budget", "args": {}, "result": {"x": 650}}])
+    assert failures == ["tool field names in the answer: ['spend_change_per_day']"]
 
 
 def test_case_file_is_well_formed():

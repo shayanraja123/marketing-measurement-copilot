@@ -98,21 +98,24 @@ def run_case(case: dict, client, api) -> dict:
         "answer": final.text,
         "tool_calls": [{"name": c["name"], "args": c["args"]} for c in calls],
         "llm_calls": sum(a.llm_calls for a in answers),
+        "unverified_numbers": final.unverified_numbers,
         "seconds": round(time.monotonic() - started, 1),
     }
 
 
-def write_reports(results: list[dict], model: str, prompt_version: str, llm_calls: int) -> None:
+def write_reports(results: list[dict], model: str, prompt_version: str, cases_version: str,
+                  llm_calls: int) -> None:
     RESULTS.mkdir(exist_ok=True)
     passed = sum(r["passed"] for r in results)
     stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    meta = {"run_at": stamp, "model": model, "prompt_version": prompt_version, "passed": passed,
-            "total": len(results), "llm_requests": llm_calls}
+    meta = {"run_at": stamp, "model": model, "prompt_version": prompt_version, "cases_version": cases_version,
+            "passed": passed, "total": len(results), "llm_requests": llm_calls}
     (RESULTS / "latest.json").write_text(json.dumps({"meta": meta, "cases": results}, indent=2))
 
     lines = [
         "# Copilot scorecard", "",
         f"**{passed} of {len(results)} cases passed** · model `{model}` · prompt `{prompt_version}` · "
+        f"cases `{cases_version}` · "
         f"{llm_calls} LLM requests · {stamp}", "",
         "| Case | Result | Tools called | Failures |", "| --- | --- | --- | --- |",
     ]
@@ -124,9 +127,9 @@ def write_reports(results: list[dict], model: str, prompt_version: str, llm_call
 
     history = RESULTS / "history.csv"
     if not history.exists():
-        history.write_text("run_at,model,prompt_version,passed,total\n")
+        history.write_text("run_at,model,prompt_version,cases_version,passed,total\n")
     with history.open("a") as f:
-        f.write(f"{stamp},{model},{prompt_version},{passed},{len(results)}\n")
+        f.write(f"{stamp},{model},{prompt_version},{cases_version},{passed},{len(results)}\n")
 
 
 def main() -> None:
@@ -145,14 +148,16 @@ def main() -> None:
     if not key:
         raise SystemExit("Set GEMINI_API_KEY (or put it in .streamlit/secrets.toml)")
 
-    cases = yaml.safe_load((HERE / "cases.yaml").read_text())
+    cases_text = (HERE / "cases.yaml").read_text()
+    cases = yaml.safe_load(cases_text)
+    cases_version = hashlib.sha256(cases_text.encode()).hexdigest()[:8]
     if args.only:
         cases = [c for c in cases if c["id"] in args.only]
     client = PacedClient(genai.Client(api_key=key))
     api = local_api()
     model = os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
     prompt_version = hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:8]
-    print(f"Running {len(cases)} cases with {model}, prompt {prompt_version}\n")
+    print(f"Running {len(cases)} cases with {model}, prompt {prompt_version}, cases {cases_version}\n")
 
     results = []
     for case in cases:
@@ -166,7 +171,7 @@ def main() -> None:
     if args.only:
         print("\n(--only run: reports not written)")
     else:
-        write_reports(results, model, prompt_version, client.calls)
+        write_reports(results, model, prompt_version, cases_version, client.calls)
         print(f"\nWrote {RESULTS / 'scorecard.md'}")
     print(f"\n{sum(r['passed'] for r in results)} of {len(results)} passed, {client.calls} LLM requests")
 

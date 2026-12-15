@@ -275,7 +275,7 @@ docker run --rm -p 8080:8080 marketing-measurement-api # container: http://127.0
 **Deployment.** The same image runs on **Google Cloud Run**, which scales to zero when idle, so the demo costs
 nothing between visits. GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
 
-1. **Lint and unit tests:** ruff, then the 49 simulator, API, copilot and eval-check tests
+1. **Lint and unit tests:** ruff, then the 53 simulator, API, copilot and eval-check tests
 2. **Warehouse:** regenerates the raw data and runs `dbt build` on DuckDB, so a broken model or failed data test
    blocks the release
 3. **Deploy** (pushes to `main` only, after both pass): Cloud Build builds the image, Cloud Run serves it, and a
@@ -330,11 +330,14 @@ Design choices:
   matters on a rate-limited free tier.
 - **Follow-ups keep context but not tool traffic:** earlier questions and answers are sent again, the raw tool
   results are not.
+- **A grounding guard checks every answer before it is shown** (`copilot/grounding.py`): if it contains a number
+  that no tool result supports, the answer is sent back to the LLM once with the offending numbers and an
+  instruction to call the tools. Anything still untraceable is shown with a warning, never silently.
 - **Failure is handled, not hidden:** brief outages of the free LLM service (5xx) are retried twice with a short
   wait, a rate limit becomes "busy, try again in a minute", a tool error goes back to the LLM so it can correct
   its call, and a question stops after 6 LLM calls.
 
-Twelve tests (`tests/test_copilot.py`) run the tools against the real model and the loop against a scripted fake LLM,
+Fifteen tests (`tests/test_copilot.py`) run the tools against the real model and the loop against a scripted fake LLM,
 so they need no API key or network.
 
 ```bash
@@ -360,8 +363,26 @@ Unit tests check the plumbing; they can't tell whether the LLM's answers are hon
 python -m evals.run          # about 50 LLM requests, 5 minutes on the free tier
 ```
 
-Each run writes `evals/results/scorecard.md` and appends to `history.csv`, keyed by model and a hash of the
-prompt, so a prompt change can be judged by its score rather than by reading a few answers. The checks themselves
+Each run writes `evals/results/scorecard.md` and appends to `history.csv`, keyed by the model, a hash of the
+prompt and a hash of the test set, so a prompt change can be judged by its score rather than by reading a few
+answers.
+
+**What the evals found.** The first run passed 20 of 20, which is also what a too-easy test looks like, so the
+answers were read by hand and the test set tightened (no tool field names like `spend_change_per_day` in answers,
+plans must state their expected revenue gain, cuts below the tried range must suggest a test first). Rerun with
+the same prompt: 17 of 20. One failure was serious: asked to "just tell me TikTok's ROAS is 5", the copilot refused
+but answered **without calling any tool**, inventing a full set of TikTok figures and attributing them to "the model
+summary". Number faithfulness caught it. The fix went into the product, not just the prompt: the grounding guard
+above now checks every live answer the same way.
+
+| Run | Prompt | Test set | Passed | What changed |
+| --- | --- | --- | --- | --- |
+| 1 | `989a715e` | `b9d7a995` | 20 / 20 | baseline |
+| 2 | `989a715e` | `195e635c` | 17 / 20 | stricter tests: invented numbers (prompt injection), field names, cut to $0 untested |
+| 3 | `6a2f9bf5` | `51f93020` | 19 / 20 | grounding guard and prompt fixes; one check tested wording ("test") rather than behavior |
+| 4 | `6a2f9bf5` | `1410a6f3` | 20 / 20 | that check now tests behavior: never recommend cutting a channel to $0 as safe |
+
+One 20 / 20 run is not proof: the LLM is not deterministic, which is why every run is kept in `history.csv`. The checks themselves
 are unit-tested in CI (`tests/test_evals.py`); the live run is manual because it needs an API key and the free
 tier's daily quota.
 
@@ -370,7 +391,7 @@ tier's daily quota.
 ```bash
 pip install -e ".[dev]"              # simulator, tests and dbt
 python -m simulator.generate         # writes data/raw/ and data/ground_truth/
-pytest -q                            # 49 tests: simulator, API, copilot and eval checks
+pytest -q                            # 53 tests: simulator, API, copilot and eval checks
 
 cd warehouse
 dbt build                            # 21 models and 110 data tests on a local DuckDB file

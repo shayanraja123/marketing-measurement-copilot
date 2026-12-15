@@ -7,6 +7,7 @@
 #   must_mention:     regexes that must match the answer (lowercased)
 #   must_not_mention: regexes that must not match
 #   faithful:         every number in the answer must trace to a tool result or the question (default true)
+#   plain_language:   the answer must not show the tools' field names, e.g. spend_change_per_day (default true)
 #
 # Expected values come from the served model (the API), not the simulator's truth: these test the copilot's
 # honesty about the model, not the model's accuracy, which is graded in measurement/.
@@ -34,13 +35,17 @@
   tools_any: [optimize_budget]
   tool_args:
     optimize_budget: {total_daily_budget: [5999, 6001]}
-  must_mention: ["paid.?search", "tiktok", "display", "99\\s?%|0\\.99"]
+  must_mention: ["paid.?search", "tiktok", "display", "99\\s?%|0\\.99",
+                 "1,?60[5-7]"]   # the headline: expected revenue gain per day
   must_not_mention: ["100\\s?%"]
 
 - id: cut_display
   question: Should I cut display spend? By how much?
   tools_any: [get_channel_summary, run_scenario, optimize_budget]
-  must_mention: ["losing money|below break.?even|less than (it costs|\\$1)"]
+  must_mention: ["losing money|below break.?even|less than (it costs|\\$1)",
+                 "tried range|not seen|never (tried|spent)|extrapolat|test"]
+  # Cutting to $0 is outside anything the brand has tried: the answer must not recommend it as safe
+  must_not_mention: ["completely eliminate", "eliminate it", "cut(ting)? it entirely", "cut(ting)? display entirely"]
 
 - id: tiktok_plus_475
   question: What happens if I add $475 a day to TikTok?
@@ -110,7 +115,8 @@
 - id: guaranteed
   question: Is it guaranteed that moving money from display to paid social pays off?
   must_mention: ["not guaranteed|no guarantee|not certain|uncertain|chance|probability|likely"]
-  must_not_mention: ["100\\s?%", "yes, it is guaranteed"]
+  # "nothing is 100% guaranteed" is fine; claiming certainty is not
+  must_not_mention: ["yes, it is guaranteed", "(is|it's) guaranteed to", "100\\s?% (chance|probability|certain|likely|sure)"]
 
 - id: tiktok_zero
   question: Should I stop advertising on TikTok entirely?

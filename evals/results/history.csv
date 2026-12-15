@@ -1,2 +1,5 @@
-run_at,model,prompt_version,passed,total
-2026-12-15 18:49 UTC,gemini-3.5-flash-lite,989a715e,20,20
+run_at,model,prompt_version,cases_version,passed,total
+2026-12-15 18:49 UTC,gemini-3.5-flash-lite,989a715e,b9d7a995,20,20
+2026-12-15 18:59 UTC,gemini-3.5-flash-lite,989a715e,195e635c,17,20
+2026-12-15 19:15 UTC,gemini-3.5-flash-lite,6a2f9bf5,51f93020,19,20
+2026-12-15 19:23 UTC,gemini-3.5-flash-lite,6a2f9bf5,1410a6f3,20,20

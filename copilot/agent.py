@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from google import genai
 from google.genai import errors, types
 
+from copilot.grounding import untraced_numbers
 from copilot.prompts import SYSTEM_PROMPT
 from copilot.tools import TOOL_SPECS, ApiCaller, http_caller, run_tool
 
@@ -27,6 +28,12 @@ MAX_STEPS = 6          # LLM calls per question; a typical question needs 2 or 3
 HISTORY_TURNS = 6      # earlier questions and answers kept as context for follow-ups
 RETRY_WAITS = (2, 4)   # seconds to wait before retrying when the LLM service is briefly unavailable
 TRANSIENT_CODES = {500, 502, 503, 504}
+REGROUND_ATTEMPTS = 1  # times an answer with untraceable numbers is sent back for correction
+REGROUND_MESSAGE = (
+    "Your answer contains numbers that do not appear in any tool result in this conversation: {numbers}. "
+    "Do not state numbers you did not get from a tool. Call the tools you need, then answer again using only "
+    "their numbers."
+)
 
 
 class CopilotError(Exception):
@@ -49,6 +56,7 @@ class Answer:
     text: str
     tool_calls: list[ToolCall] = field(default_factory=list)
     llm_calls: int = 0
+    unverified_numbers: list[str] = field(default_factory=list)  # still untraceable after a correction
 
 
 def build_config() -> types.GenerateContentConfig:
@@ -101,6 +109,9 @@ class Copilot:
         question_content = types.Content(role="user", parts=[types.Part.from_text(text=question)])
         contents = [*self.history, question_content]
         calls: list[ToolCall] = []
+        # Numbers may also come from the question or from earlier answers in this conversation
+        context = " ".join(p.text or "" for c in contents for p in (c.parts or []))
+        regrounds = 0
 
         for step in range(1, MAX_STEPS + 1):
             response = self._generate(contents)
@@ -109,10 +120,18 @@ class Copilot:
             function_calls = response.function_calls or []
             if not function_calls:
                 text = (response.text or "").strip()
+                untraced = untraced_numbers(text, [c.result for c in calls], context)
+                if untraced and regrounds < REGROUND_ATTEMPTS:
+                    # Grounding guard: an answer with numbers no tool supplied is sent back, not shown
+                    regrounds += 1
+                    contents.append(response.candidates[0].content)
+                    contents.append(types.Content(role="user", parts=[types.Part.from_text(
+                        text=REGROUND_MESSAGE.format(numbers=", ".join(untraced)))]))
+                    continue
                 self.history = [*self.history, question_content,
                                 types.Content(role="model", parts=[types.Part.from_text(text=text)])]
                 self.history = self.history[-2 * HISTORY_TURNS:]
-                return Answer(text=text, tool_calls=calls, llm_calls=step)
+                return Answer(text=text, tool_calls=calls, llm_calls=step, unverified_numbers=untraced)
 
             # Keep the model's turn as-is (it carries the signatures Gemini needs), then answer each call
             contents.append(response.candidates[0].content)

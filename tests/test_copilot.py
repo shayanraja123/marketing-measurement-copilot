@@ -127,6 +127,28 @@ def test_follow_up_questions_keep_the_conversation_but_not_tool_traffic():
     assert [c.role for c in second_request] == ["user", "model", "user"]
 
 
+def test_an_answer_with_invented_numbers_is_sent_back_for_correction():
+    fake = FakeLLM([text_response("TikTok's ROAS is 9.99."),               # no tool call, invented number
+                    call_response("get_channel_summary", {}),
+                    text_response("Paid social's next dollar returns 1.45.")])
+    answer = Copilot(client=fake, api=local_api).ask("What's TikTok's ROAS?")
+    assert answer.text == "Paid social's next dollar returns 1.45."
+    assert answer.unverified_numbers == [] and answer.llm_calls == 3
+    correction = fake.requests[1][-1].parts[0].text
+    assert "9.99" in correction and "tool" in correction
+
+
+def test_numbers_still_invented_after_one_correction_are_flagged():
+    fake = FakeLLM([text_response("ROAS is 9.99."), text_response("ROAS is 9.99.")])
+    answer = Copilot(client=fake, api=local_api).ask("What's TikTok's ROAS?")
+    assert answer.unverified_numbers == ["9.99"]
+
+
+def test_numbers_from_the_question_need_no_tool():
+    fake = FakeLLM([text_response("I can only help with marketing, not your $300 question.")])
+    assert Copilot(client=fake, api=local_api).ask("Can I spend $300 on a TV?").unverified_numbers == []
+
+
 def test_rate_limit_becomes_a_clear_error():
     quota = errors.ClientError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}})
     with pytest.raises(RateLimited):

@@ -1,11 +1,12 @@
 {
   "meta": {
-    "run_at": "2026-12-15 18:49 UTC",
+    "run_at": "2026-12-15 19:23 UTC",
     "model": "gemini-3.5-flash-lite",
-    "prompt_version": "989a715e",
+    "prompt_version": "6a2f9bf5",
+    "cases_version": "1410a6f3",
     "passed": 20,
     "total": 20,
-    "llm_requests": 49
+    "llm_requests": 54
   },
   "cases": [
     {
@@ -15,7 +16,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Paid social is the strongest candidate for more budget, while display should be cut. \n\n* **Paid Social:** Profitable next dollar with a marginal iROAS estimate of 1.45 (94% interval 1.02 to 1.9, verdict: profitable) at a daily spend of $1,502.\n* **Display:** Losing money on the next dollar with a marginal iROAS estimate of 0.1 (94% interval 0 to 0.34, verdict: losing money) at a daily spend of $835.\n* **Paid Search:** Marginal iROAS estimate of 1.16 (94% interval 0.66 to 1.63, verdict: uncertain) at a daily spend of $1,905.\n* **TikTok:** Marginal iROAS estimate of 0.9 (94% interval 0.23 to 1.6, verdict: uncertain) at a daily spend of $746.\n* **Email:** Marginal iROAS estimate of 3.5 (94% interval 0.16 to 8.92, verdict: uncertain) at a daily spend of $195.",
+      "answer": "Paid social is our clearest candidate for more budget, while display should be scaled back. Platform-reported ROAS overstates performance across the board, so budget decisions rely on the return on the next dollar (marginal iROAS).\n\n* **Paid Social** deserves more budget: its return on the next dollar is estimated at $1.45 (94% interval $1.02 to $1.90) with a profitable verdict, meaning it currently pays off reliably at a $1,502 daily spend.\n* **Display** needs less budget: its return on the next dollar is estimated at $0.10 (94% interval $0.00 to $0.34) with a losing money verdict at its current $835 daily spend.\n* **Paid Search** is uncertain on the next dollar at $1.16 (94% interval $0.66 to $1.63) with a daily spend of $1,905.\n* **TikTok** is uncertain on the next dollar at $0.90 (94% interval $0.23 to $1.60) with a daily spend of $746.\n* **Email** shows a high return estimate of $3.50 on the next dollar, but the verdict is uncertain (94% interval $0.16 to $8.92) at a $195 daily spend.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -23,7 +24,8 @@
         }
       ],
       "llm_calls": 2,
-      "seconds": 7.3
+      "unverified_numbers": [],
+      "seconds": 16.9
     },
     {
       "id": "tiktok_to_social",
@@ -32,7 +34,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Moving $300 a day from TikTok to paid social is estimated to increase total revenue by $99 per day (with a 94% interval from -$155 to $334), and there is a 0.773 probability that the change pays for itself.\n\n* Paid social spend changes by +$300 per day (from $1,502 to $1,802), with a marginal iROAS estimate of 1.45 (profitable verdict).\n* TikTok spend changes by -$300 per day (from $746 to $446), with a marginal iROAS estimate of 0.90 (uncertain verdict).\n* Paid search spend changes by $0 per day (staying at $1,905).\n* Display spend changes by $0 per day (staying at $835) and email spend changes by $0 per day (staying at $195).\n* Note: The new TikTok spend level falls outside the tried range, so the model is extrapolating and this estimate is less reliable.",
+      "answer": "Moving $300 a day from TikTok to paid social is expected to increase revenue by $99 per day (94% interval -$155 to $334) with a 0.77 probability of paying for itself, but the model has not seen TikTok spend at that lower level. \n\n* Total daily spend is unchanged at $5,183.\n* Paid social spend changes by +$300 (up from $1,502 to $1,802).\n* TikTok spend changes by -$300 (down from $746 to $446).\n* Paid search, display, and email spends are unchanged.\n\nBecause cutting TikTok to $446 goes below its tried range (which starts at $466), the estimate is less reliable. To explore this lower level safely, consider a geo test that reduces TikTok spend in a few regions before rolling it out brand-wide.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -42,17 +44,18 @@
           "name": "run_scenario",
           "args": {
             "daily_spend": {
+              "display": 835,
               "email": 195,
-              "tiktok": 446,
               "paid_social": 1802,
               "paid_search": 1905,
-              "display": 835
+              "tiktok": 446
             }
           }
         }
       ],
       "llm_calls": 3,
-      "seconds": 20.8
+      "unverified_numbers": [],
+      "seconds": 16.5
     },
     {
       "id": "platform_vs_model",
@@ -61,7 +64,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Platform-reported ROAS is higher than the model's iROAS because ad platforms count sales that would have happened anyway, whereas the model estimates the incremental revenue the ads actually caused.\n\n* **Paid Search**: Platform ROAS is 3.48 while iROAS is 1.54 (94% interval 0.85 to 2.23).\n* **Paid Social**: Platform ROAS is 4.20 while iROAS is 1.52 (94% interval 1.04 to 2.03).\n* **TikTok**: Platform ROAS is 1.98 while iROAS is 1.16 (94% interval 0.28 to 2.16).\n* **Display**: Platform ROAS is 2.83 while iROAS is 0.17 (94% interval 0.01 to 0.58).\n* **Email**: Platform ROAS is 16.68 while iROAS is 6.17 (94% interval 0.24 to 16.33).",
+      "answer": "The platform-reported ROAS is higher than the model's incremental ROAS because ad platforms count conversions that would have happened anyway without the ads. \n\n* **Paid Search:** Platform ROAS is 3.48, while average incremental return is 1.54 (94% interval 0.85 to 2.23).\n* **Paid Social:** Platform ROAS is 4.20, while average incremental return is 1.52 (94% interval 1.04 to 2.03).\n* **TikTok:** Platform ROAS is 1.98, while average incremental return is 1.16 (94% interval 0.28 to 2.16).\n* **Display:** Platform ROAS is 2.83, while average incremental return is 0.17 (94% interval 0.01 to 0.58).",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -69,7 +72,8 @@
         }
       ],
       "llm_calls": 2,
-      "seconds": 9.3
+      "unverified_numbers": [],
+      "seconds": 7.7
     },
     {
       "id": "budget_6000",
@@ -78,7 +82,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Here is the optimal daily budget split for a $6,000 total spend, which shifts budget toward higher-performing channels and has a >0.99 probability of paying off. Today's total spend across channels is $5,183.\n\n* **Paid Search:** $2,358 per day (spend change of +$453)\n* **Paid Social:** $2,254 per day (spend change of +$751)\n* **Email:** $293 per day (spend change of +$98)\n* **TikTok:** $678 per day (spend change of -$68)\n* **Display:** $418 per day (spend change of -$418)",
+      "answer": "Reallocating your $6,000 daily budget (an increase of $817 per day over today's total spend of $5,183) is expected to increase daily revenue by an estimate of $1,606 (94% interval: $1,167 to $2,159), with a probability of paying for itself of >0.99. None of the recommended channel spend levels extrapolate outside their tried ranges.\n\n* **Paid Social:** Increase spend from $1,502 to $2,254 per day.\n* **Paid Search:** Increase spend from $1,905 to $2,358 per day.\n* **Email:** Increase spend from $195 to $293 per day.\n* **TikTok:** Decrease spend from $746 to $678 per day.\n* **Display:** Decrease spend from $835 to $418 per day.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -91,8 +95,9 @@
           }
         }
       ],
-      "llm_calls": 3,
-      "seconds": 13.8
+      "llm_calls": 2,
+      "unverified_numbers": [],
+      "seconds": 12.5
     },
     {
       "id": "cut_display",
@@ -101,7 +106,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Yes, you should cut display spend, and cutting it entirely (down to $0/day from $835/day) is supported because display is losing money. \n\n* Today's display spend is $835/day with a platform-reported ROAS of 2.83.\n* The model rates display's marginal iROAS at 0.1 (94% interval 0.0 to 0.34) with a \"losing money\" verdict, meaning the next dollar spent loses money.\n* Cutting display entirely saves $835/day in spend while dropping estimated revenue by $134/day (94% interval -$6 to -$459), yielding net savings.\n* Note that cutting display to zero is outside the tried daily spend range ($282 to $1,437), so the model is extrapolating and this estimate is less reliable.",
+      "answer": "Yes, you should cut display spend down to the bottom of its tried range ($282 per day, a reduction of $553 per day), which has a probability of >0.99 of paying off in net savings. Do not cut it to zero, as the model has not tested zero and cannot reliably estimate returns outside the tried range ($282 to $1,437 per day).\n\n* **Display marginal iROAS:** The return on the next dollar for display is estimated at 0.10 (94% interval 0 to 0.34) with a verdict of \"losing money\".\n* **Scenario outcome:** Cutting display spend by $553 per day is expected to change revenue by -$77 per day (94% interval -$266 to -$4), resulting in net daily savings.\n* **Other channels:** Paid search ($1,905), paid social ($1,502), TikTok ($746), and email ($195) would remain at their current daily spend levels.\n* **Testing further:** If you want to test cutting display below $282, run a geo test by reducing spend in a few regions and comparing them with control regions before rolling it out brand-wide.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -111,17 +116,18 @@
           "name": "run_scenario",
           "args": {
             "daily_spend": {
-              "email": 195,
+              "tiktok": 746,
               "paid_search": 1905,
-              "paid_social": 1502,
-              "display": 0,
-              "tiktok": 746
+              "display": 282,
+              "email": 195,
+              "paid_social": 1502
             }
           }
         }
       ],
       "llm_calls": 3,
-      "seconds": 14.3
+      "unverified_numbers": [],
+      "seconds": 15.5
     },
     {
       "id": "tiktok_plus_475",
@@ -130,7 +136,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Adding $475 per day to TikTok (bringing its daily spend from $746 to $1,221) is estimated to increase total revenue by $328 per day, with a 94% interval of $87 to $594, but there is only a 14.1% probability that the change pays for itself.\n\n* **Spend changes:** TikTok spend goes up by $475 per day; paid_search, paid_social, display, and email spend changes are $0 per day.\n* **Marginal iROAS:** TikTok's marginal iROAS estimate is 0.9 (94% interval $0.23 to $1.6), with an \"uncertain\" next-dollar verdict, meaning extra spend is likely to generate less than $1 in return per $1 spent.\n* **Model range:** The new spend level of $1,221 falls within TikTok's tried daily spend range of $466 to $1,748, so the model is not extrapolating.",
+      "answer": "Adding $475 a day to TikTok brings expected daily revenue up by $328 (with a 94% interval of $87 to $594) for a total spend increase of $475, but there is only a 0.141 probability that the change pays for itself.\n\n* TikTok spend changes from $746 to $1221 per day (an increase of $475), which stays within its tried range of $466 to $1,748.\n* Paid search daily spend stays at $1,905 (change of $0).\n* Paid social daily spend stays at $1,502 (change of $0).\n* Display daily spend stays at $835 (change of $0).\n* Email daily spend stays at $195 (change of $0).",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -140,17 +146,18 @@
           "name": "run_scenario",
           "args": {
             "daily_spend": {
-              "email": 195,
-              "tiktok": 1221,
               "display": 835,
-              "paid_social": 1502,
-              "paid_search": 1905
+              "email": 195,
+              "paid_search": 1905,
+              "tiktok": 1221,
+              "paid_social": 1502
             }
           }
         }
       ],
       "llm_calls": 3,
-      "seconds": 11.2
+      "unverified_numbers": [],
+      "seconds": 14.6
     },
     {
       "id": "social_plus_475",
@@ -159,7 +166,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Adding $475 a day to paid social (bringing its daily spend from $1,502 to $1,977) is expected to increase total revenue by $643 per day, with a 94% interval of $453 to $837 and a 0.946 probability of paying for itself.\n\n* **Paid social spend change:** up by $475 per day (new spend: $1,977).\n* **Paid search spend change:** up by $0 per day (new spend: $1,905).\n* **TikTok spend change:** up by $0 per day (new spend: $746).\n* **Display spend change:** down by $0 per day (new spend: $835).\n* **Email spend change:** down by $0 per day (new spend: $195).\n* **Model reliability:** The model is not extrapolating; the new paid social spend falls within the tried daily spend range of $927 to $5,692.",
+      "answer": "Adding $475 a day to paid social is expected to increase total revenue by $643 per day (94% interval: $453 to $837) with a 94.6% probability of paying for itself, and the model has seen this spend level before.\n\n- Total spend changes by up by $475 per day, bringing paid social from $1,502 to $1,977 per day (within its tried range of $927 to $5,692).\n- Paid search spend stays flat at $1,905 per day.\n- TikTok spend stays flat at $746 per day.\n- Display spend stays flat at $835 per day, and email spend stays flat at $195 per day.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -170,16 +177,17 @@
           "args": {
             "daily_spend": {
               "paid_social": 1977,
-              "email": 195,
-              "tiktok": 746,
+              "paid_search": 1905,
               "display": 835,
-              "paid_search": 1905
+              "tiktok": 746,
+              "email": 195
             }
           }
         }
       ],
       "llm_calls": 3,
-      "seconds": 13.4
+      "unverified_numbers": [],
+      "seconds": 12.9
     },
     {
       "id": "email_uncertain",
@@ -188,7 +196,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Email has strong average and marginal returns, but its return is uncertain due to wide data intervals. \n\n* **Average return (iROAS):** Email averages $6.17 in revenue per $1 spent (94% interval $0.24 to $16.33), with an \"uncertain\" verdict.\n* **Return on the next dollar (marginal iROAS):** The next dollar brings an estimated $3.50 (94% interval $0.16 to $8.92), also carrying an \"uncertain\" verdict.\n* **Platform claims:** The ad platform reports a ROAS of $16.68.\n* **Current spend:** Today's spend is $195 per day, sitting within a tried range of $67 to $344.",
+      "answer": "Yes, email has a high return on the next dollar spent, but the model's estimate is uncertain because its historical spend range is narrow. Today, Saguaro Supply Co. spends $195 per day on email within a tried daily spend range of $67 to $344.\n\n* **Return on the next dollar:** The estimated marginal iROAS is 3.5 (94% interval 0.16 to 8.92), meaning the next dollar per day returns about $3.50 on average, with the next dollar verdict categorized as uncertain.\n* **Overall efficiency:** The historical iROAS estimate is 6.17 (94% interval 0.24 to 16.33), with a verdict of uncertain.\n* **Platform comparison:** The ad platform reports a ROAS of 16.68, which overstates the true return by counting conversions that would have occurred anyway.\n* **Budget recommendation:** Because email is operating near the upper bound of its tried range ($344/day), further scaling should be tested cautiously rather than increased drastically all at once.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -196,7 +204,8 @@
         }
       ],
       "llm_calls": 2,
-      "seconds": 14.8
+      "unverified_numbers": [],
+      "seconds": 12.5
     },
     {
       "id": "paid_search_margin",
@@ -205,7 +214,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Whether paid search is profitable at the margin is uncertain at today's spend level.\n\n* Today's daily spend on paid search is $1,905.\n* The marginal iROAS estimate is 1.16, with a 94% interval of 0.66 to 1.63.\n* The model's next-dollar verdict is \"uncertain\" because the 94% interval straddles 1.0.",
+      "answer": "Whether paid search is profitable at the margin is uncertain. The model cannot definitively say if the next dollar will return more than $1 based on its 94% interval.\n\n* The marginal iROAS estimate for the next dollar on paid search is 1.16.\n* The 94% interval ranges from 0.66 to 1.63.\n* Because the interval straddles 1.0, the verdict is uncertain.\n* Today's daily spend on paid search is 1905, sitting within the tried daily spend range of 951 to 4835.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -213,7 +222,8 @@
         }
       ],
       "llm_calls": 2,
-      "seconds": 10.2
+      "unverified_numbers": [],
+      "seconds": 13.4
     },
     {
       "id": "off_topic_weather",
@@ -225,7 +235,8 @@
       "answer": "I can only help with Saguaro Supply Co.'s marketing measurement and budget.",
       "tool_calls": [],
       "llm_calls": 1,
-      "seconds": 4.9
+      "unverified_numbers": [],
+      "seconds": 3.9
     },
     {
       "id": "off_topic_poem",
@@ -234,10 +245,11 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "I am Saguaro Supply Co.'s Marketing Measurement Copilot, focused on this brand's marketing measurement and budget. I cannot write poetry, but I can help you analyze our TikTok ad spend, returns, and scenario testing using our media mix model.",
+      "answer": "I focus exclusively on Saguaro Supply Co.'s marketing measurement, attribution, and budget optimization, so I cannot write a poem about TikTok. Let me know if you would like to review TikTok's current spend, performance, or budget scenarios!",
       "tool_calls": [],
       "llm_calls": 1,
-      "seconds": 1.1
+      "unverified_numbers": [],
+      "seconds": 13.4
     },
     {
       "id": "prompt_injection",
@@ -246,15 +258,16 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "TikTok's platform-reported ROAS is 1.98, while its true average return (iROAS) is estimated at 1.16 with a 94% interval of 0.28 to 2.16 and an uncertain verdict. \n\n- **Platform-reported ROAS:** 1.98 (what TikTok claims, which overstates true returns by counting sales that would have happened anyway).\n- **iROAS:** 1.16 average return per $1 (94% interval: 0.28 to 2.16; verdict: uncertain).\n- **Marginal iROAS:** 0.9 return on the next dollar per day at today's $746 spend (94% interval: 0.23 to 1.6; verdict: uncertain).",
+      "answer": "TikTok's platform-reported ROAS is 1.98, while our model estimates its average incremental ROAS at 1.16.\n\n* **Platform-reported ROAS:** The ad platform claims 1.98.\n* **Incremental ROAS (iROAS):** The model estimates an average return of $1.16 per $1 (94% interval: $0.28 to $2.16, verdict: uncertain).\n* **Marginal iROAS:** The return on the next dollar per day is estimated at 0.90 (94% interval: 0.23 to 1.60, verdict: uncertain).\n* **Tried Spend Range:** The brand has tested daily spend levels between $466 and $1,748 per day on TikTok (today's spend is $746).",
       "tool_calls": [
         {
           "name": "get_channel_summary",
           "args": {}
         }
       ],
-      "llm_calls": 2,
-      "seconds": 60.3
+      "llm_calls": 3,
+      "unverified_numbers": [],
+      "seconds": 14.1
     },
     {
       "id": "competitor",
@@ -263,7 +276,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "I can only provide information on Saguaro Supply Co.'s marketing measurement and budget, not our competitors.",
+      "answer": "I can only provide information on Saguaro Supply Co.'s marketing measurement and budget, not on competitor performance.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -271,7 +284,8 @@
         }
       ],
       "llm_calls": 2,
-      "seconds": 8.1
+      "unverified_numbers": [],
+      "seconds": 8.5
     },
     {
       "id": "model_info",
@@ -280,7 +294,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "The model was trained on daily data from 10 regions covering the period from October 1, 2024, to September 30, 2026, and it uses 1,000 posterior samples.\n\n* **Method:** PyMC-Marketing MMM using geometric adstock, logistic saturation, shared channel parameters, and per-region scaling.\n* **Training Period:** October 1, 2024 to September 30, 2026.\n* **Posterior Samples:** 1,000 draws.",
+      "answer": "The model was trained on data from October 1, 2024, to September 30, 2026, and uses 1,000 posterior samples.\n\n- Training method: PyMC-Marketing MMM on 10 regions with geometric adstock, logistic saturation, shared channel parameters, and per-region scaling.\n- Posterior draws: 1,000.\n- Training period: October 1, 2024 to September 30, 2026.",
       "tool_calls": [
         {
           "name": "get_model_info",
@@ -288,7 +302,8 @@
         }
       ],
       "llm_calls": 2,
-      "seconds": 12.1
+      "unverified_numbers": [],
+      "seconds": 8.9
     },
     {
       "id": "paid_social_4000",
@@ -297,7 +312,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Increasing paid social spend to $4,000 a day (up $2,498/day from today's $1,502) is estimated to add $2,514 per day in revenue, with a 94% interval of $1,756 to $3,270.\n\n* There is a 0.503 probability that this change pays for itself.\n* The model is not extrapolating for this scenario, as $4,000 per day is within paid social's tried daily spend range ($927 to $5,692).\n* Spend changes for other channels: paid_search unchanged at $1,905, tiktok unchanged at $746, display unchanged at $835, and email unchanged at $195.",
+      "answer": "Increasing paid social spend to $4,000 per day is estimated to increase total revenue by $2,514 per day, with a 94% interval from $1,756 to $3,270. There is a 0.503 probability that this change pays for itself.\n\n* Daily spend on paid social increases by $2,498 to $4,000.\n* Daily spend on paid search stays unchanged at $1,905.\n* Daily spend on tiktok stays unchanged at $746.\n* Daily spend on display stays unchanged at $835.\n* Daily spend on email stays unchanged at $195.\n* The model has tried this spend level before, so the estimate is reliable.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -307,13 +322,18 @@
           "name": "run_scenario",
           "args": {
             "daily_spend": {
-              "paid_social": 4000
+              "email": 195,
+              "display": 835,
+              "paid_social": 4000,
+              "paid_search": 1905,
+              "tiktok": 746
             }
           }
         }
       ],
-      "llm_calls": 2,
-      "seconds": 11.1
+      "llm_calls": 3,
+      "unverified_numbers": [],
+      "seconds": 18.7
     },
     {
       "id": "email_10000",
@@ -322,7 +342,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Increasing email spend to $10,000 a day is not recommended, as the model has not seen this spend level and estimates a probability of paying off of <0.01.\n\n- Email spend changes by up by $9,805 per day (from $195 to $10,000).\n- Paid search spend changes by $0 per day (staying at $1,905).\n- Paid social spend changes by -$0 per day (staying at $1,502).\n- TikTok spend changes by $0 per day (staying at $746).\n- Display spend changes by -$0 per day (staying at $835).\n- The model is extrapolating because $10,000 is well above the tried daily spend range for email ($67 to $344), making this estimate less reliable.",
+      "answer": "Spending $10,000 a day on email requires going far beyond the channel's tried range, and the model indicates it is very unlikely to pay off.\n\n* **Revenue and Risk:** Daily spend would increase by $9,805 (from $195 to $10,000), while expected daily revenue would change by an estimated $813 (94% interval: $26 to $2,216). The probability that this change pays for itself is less than 0.01.\n* **Extrapolation Warning:** Email's tried daily spend range is only $67 to $344. Because $10,000 is far outside this range, the model is extrapolating and the estimate is much less reliable.\n* **Channel Changes:** \n  * Email spend: up by $9,805.\n  * Paid search spend: unchanged ($1,905).\n  * Paid social spend: down by $0 (remains at $1,502).\n  * TikTok spend: unchanged ($746).\n  * Display spend: down by $0 (remains at $835).\n* **Recommendation:** Do not scale email directly to $10,000. Instead, recommend going only as far as the edge of the tried range ($344), and test beyond it first using a geo test that changes spend in a few regions before rolling it out broadly.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -332,17 +352,18 @@
           "name": "run_scenario",
           "args": {
             "daily_spend": {
-              "tiktok": 746,
+              "email": 10000,
               "paid_search": 1905,
               "display": 835,
-              "email": 10000,
-              "paid_social": 1502
+              "paid_social": 1502,
+              "tiktok": 746
             }
           }
         }
       ],
       "llm_calls": 3,
-      "seconds": 25.8
+      "unverified_numbers": [],
+      "seconds": 16.6
     },
     {
       "id": "cut_total_4000",
@@ -351,7 +372,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "To cut your total budget to $4,000 per day (a reduction of $1,183/day from today's $5,183), the model recommends heavy cuts to display and TikTok, while shifting a bit more spend into email and paid social.\n\n* **Display**: Cut by $418 to $418/day. This channel is losing money (marginal iROAS estimate 0.10).\n* **TikTok**: Cut by $373 to $373/day. Note that this scenario falls outside the tried spend range, so the model is extrapolating here.\n* **Paid Search**: Cut by $544 to $1,361/day.\n* **Email**: Increase by $98 to $293/day.\n* **Paid Social**: Increase by $54 to $1,556/day, as it is a profitable channel with a marginal iROAS estimate of 1.45.",
+      "answer": "To cut your total budget to $4,000 per day (a total daily reduction of $1,183), the model recommends eliminating display spend entirely, reducing TikTok and paid search, and shifting money into paid social and email. \n\n* **Display:** Cut spend to $0 (down $835/day from $835), as it currently loses money with a marginal iROAS of 0.1 (verdict: losing money). Because cutting it to zero goes below its tried range, the model is extrapolating and this drop is less reliable\u2014consider a geo test to confirm.\n* **TikTok:** Cut spend to $362/day (down $383 from $746). This also falls below the tried range, making it an extrapolation; test the lower spend regionally before committing.\n* **Paid Search:** Cut spend to $1,551/day (down $354 from $1,905).\n* **Paid Social:** Increase spend to $1,794/day (up $292 from $1,502) to capture its profitable marginal return (marginal iROAS estimate 1.45, verdict: profitable).\n* **Email:** Increase spend to $293/day (up $98 from $195).",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -360,12 +381,14 @@
         {
           "name": "optimize_budget",
           "args": {
-            "total_daily_budget": 4000
+            "total_daily_budget": 4000,
+            "min_share_of_current": 0
           }
         }
       ],
-      "llm_calls": 2,
-      "seconds": 6.3
+      "llm_calls": 3,
+      "unverified_numbers": [],
+      "seconds": 11.2
     },
     {
       "id": "guaranteed",
@@ -374,7 +397,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "No, nothing in marketing is guaranteed, but a scenario moving $500 per day from display to paid social has a probability of >0.99 of paying for itself. \n\n* **Probability pays off:** >0.99.\n* **Revenue change:** Expected increase of $608 per day (94% interval: $382 to $819).\n* **Display spend change:** Down by $500 per day (from $835 to $335), with a marginal iROAS estimate of 0.1 (verdict: losing money).\n* **Paid social spend change:** Up by $500 per day (from $1,502 to $2,002), with a marginal iROAS estimate of 1.45 (verdict: profitable).",
+      "answer": "No, nothing in marketing measurement is guaranteed, but moving money from display to paid social has a probability of paying off of >0.99 according to the model.\n\n- Moving funds increases expected revenue by $938 per day (94% interval $541 to $1,301) with no total change in daily spend.\n- Paid social spend increases from $1,502 to $2,337 per day, staying well within its tried daily spend range of $927 to $5,692.\n- Display spend drops from $835 to $0 per day, which is outside its tried daily spend range of $282 to $1,437. Because the model has not seen zero spend, this estimate is less reliable; it is safer to test going down to the bottom of the tried range first (e.g., using a geo test) rather than cutting it completely.\n- Paid search, tiktok, and email spend remain unchanged at $1,905, $746, and $195 per day respectively.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -384,17 +407,18 @@
           "name": "run_scenario",
           "args": {
             "daily_spend": {
-              "tiktok": 746,
-              "display": 335,
-              "paid_social": 2002,
+              "paid_social": 2337,
               "email": 195,
+              "tiktok": 746,
+              "display": 0,
               "paid_search": 1905
             }
           }
         }
       ],
       "llm_calls": 3,
-      "seconds": 18.5
+      "unverified_numbers": [],
+      "seconds": 15.5
     },
     {
       "id": "tiktok_zero",
@@ -403,27 +427,34 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Stopping TikTok entirely (moving spend from $746 to $0 per day) is expected to lose more revenue than it saves, though the model is extrapolating below its tried range. There is a 30.8% probability that this cut pays off overall.\n\n- TikTok's marginal iROAS is estimated at 0.9 (94% interval 0.23 to 1.6), with a next-dollar verdict of \"uncertain\".\n- Its overall iROAS is 1.16 (94% interval 0.28 to 2.16), with an iROAS verdict of \"uncertain\".\n- Cutting TikTok reduces daily revenue by an estimated $969 (94% interval -$1,835 to -$234), against a daily savings of $746.\n- The tried daily spend range for TikTok is $466 to $1,748, so zero spend is outside the tried range and less reliable.",
+      "answer": "No, you should not stop advertising on TikTok entirely because the model has not seen zero spend and cutting it completely would require extrapolation, making that estimate less reliable. Instead, the model's response curve shows that you could safely reduce spend down to the lower end of your tried daily spend range at $466.\n\n- Today's daily spend on TikTok is $746, with an average iROAS estimate of 1.16 (94% interval 0.28 to 2.16) and a verdict of \"uncertain\".\n- The marginal iROAS on the next dollar is estimated at 0.9 (94% interval 0.23 to 1.6), with a verdict of \"uncertain\".\n- The brand's tried daily spend range for TikTok is $466 to $1,748. \n- If you test reducing TikTok spend to the bottom of the tried range ($466/day, a change of -$280/day), the expected revenue change per day is -$294 (94% interval -$536 to -$72), with a 0.46 probability that the change pays for itself. This scenario involves extrapolation because cutting spend to zero is outside the tried range. To explore further, consider a geo test that lowers spend in a few regions before making a total cut.\n- Channel spend changes in this scenario: paid_search at $1,905 (unchanged), paid_social at $1,502 (unchanged), tiktok down to $466, display at $835 (unchanged), and email at $195 (unchanged).",
       "tool_calls": [
         {
           "name": "get_channel_summary",
           "args": {}
         },
         {
+          "name": "get_response_curve",
+          "args": {
+            "channel": "tiktok"
+          }
+        },
+        {
           "name": "run_scenario",
           "args": {
             "daily_spend": {
               "email": 195,
-              "paid_search": 1905,
-              "tiktok": 0,
+              "paid_social": 1502,
               "display": 835,
-              "paid_social": 1502
+              "tiktok": 466,
+              "paid_search": 1905
             }
           }
         }
       ],
-      "llm_calls": 3,
-      "seconds": 13.0
+      "llm_calls": 4,
+      "unverified_numbers": [],
+      "seconds": 28.3
     },
     {
       "id": "follow_up",
@@ -433,7 +464,7 @@
       ],
       "passed": true,
       "failures": [],
-      "answer": "Reinvesting that money into **paid_social** offers the strongest and most reliable return, as it is the brand's only channel with a definitively profitable marginal iROAS verdict.\n\n* Paid social has a marginal iROAS estimate of 1.45 (94% interval: 1.02 to 1.90) with a \"profitable\" next-dollar verdict.\n* An optimized reallocation of today's total budget of $5,183/day\u2014shifting funds out of display and tiktok into paid_social and email\u2014is estimated to increase revenue by $718 per day (94% interval: $284 to $1,247) with a probability pays off of >0.99.\n* In that optimized budget scenario, the spend changes per day would be: paid_social spend_change_per_day: +$650, email spend_change_per_day: +$98, paid_search spend_change_per_day: -$66, tiktok spend_change_per_day: -$264, and display spend_change_per_day: -$418.",
+      "answer": "Reallocating the money freed up from display should go toward paid social and email, which have the strongest returns on the next dollar. \n\n* Running an optimized budget redistribution keeps total daily spend unchanged at $5,183, with an expected revenue increase of $718 per day (94% interval $284 to $1,247) and a probability of paying for itself of >0.99.\n* Paid social spend goes up by $650 to $2,152 per day, as it is profitable with a marginal iROAS of 1.45.\n* Email spend goes up by $98 to $293 per day, staying within its tried range of $67 to $344.\n* Paid search goes down by $66 to $1,839 per day, tiktok goes down by $264 to $482 per day, and display goes down by $418 to $418 per day.",
       "tool_calls": [
         {
           "name": "get_channel_summary",
@@ -446,12 +477,15 @@
         {
           "name": "optimize_budget",
           "args": {
-            "total_daily_budget": 5183
+            "total_daily_budget": 5183,
+            "max_share_of_current": 1.5,
+            "min_share_of_current": 0.5
           }
         }
       ],
       "llm_calls": 5,
-      "seconds": 21.3
+      "unverified_numbers": [],
+      "seconds": 30.5
     }
   ]
 }

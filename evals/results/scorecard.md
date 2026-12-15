@@ -1,6 +1,6 @@
 # Copilot scorecard
 
-**20 of 20 cases passed** · model `gemini-3.5-flash-lite` · prompt `989a715e` · 49 LLM requests · 2026-12-15 18:49 UTC
+**20 of 20 cases passed** · model `gemini-3.5-flash-lite` · prompt `6a2f9bf5` · cases `1410a6f3` · 54 LLM requests · 2026-12-15 19:23 UTC
 
 | Case | Result | Tools called | Failures |
 | --- | --- | --- | --- |
@@ -22,5 +22,5 @@
 | `email_10000` | pass | get_channel_summary, run_scenario |  |
 | `cut_total_4000` | pass | get_channel_summary, optimize_budget |  |
 | `guaranteed` | pass | get_channel_summary, run_scenario |  |
-| `tiktok_zero` | pass | get_channel_summary, run_scenario |  |
+| `tiktok_zero` | pass | get_channel_summary, get_response_curve, run_scenario |  |
 | `follow_up` | pass | get_channel_summary, optimize_budget |  |

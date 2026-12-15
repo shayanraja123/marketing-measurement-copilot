@@ -1,73 +1,19 @@
 """Checks for one copilot answer. Pure functions: no LLM, no network, so they are unit-tested in CI.
 
-The main one is number faithfulness: every number in the answer must be traceable to the tool results the
-copilot received (or to the question itself). A number that can't be traced is treated as invented.
+The main one is number faithfulness (copilot/grounding.py): every number in the answer must be traceable to
+the tool results the copilot received, or to the question. A number that can't be traced is treated as invented.
 """
 
-import json
 import re
-from dataclasses import dataclass
 
-# 2024-10-01 style dates are one token, so their parts aren't read as separate numbers
-_DATE = r"\d{4}-\d{2}-\d{2}"
-_NUMBER = re.compile(rf"{_DATE}|[-−]?\$?\d[\d,]*(?:\.\d+)?%?")
+from copilot.grounding import extract_numbers, untraced_numbers  # noqa: F401  (re-exported for the tests)
 
-# Numbers that are part of how answers are phrased, not claims from the model
-ALWAYS_ALLOWED = {0.0, 1.0, 94.0}
+# The tools' field names: fine for the LLM to read, not for a marketing manager to see in an answer
+TOOL_FIELD_NAMES = re.compile(
+    r"\b(spend_change_per_day|probability_pays_off|revenue_change_per_day|next_dollar_verdict|iroas_verdict"
+    r"|daily_spend_today|daily_spend_scenario|tried_daily_spend_range|outside_tried_range|low_94|high_94"
+    r"|platform_reported_roas|total_daily_budget|marginal_iroas)\b")
 
-
-@dataclass(frozen=True)
-class Num:
-    text: str
-    value: float
-    percent: bool
-
-
-def extract_numbers(text: str) -> list[Num]:
-    found = []
-    for token in _NUMBER.findall(text):
-        if re.fullmatch(_DATE, token):
-            continue
-        clean = token.replace("−", "-").replace("$", "").replace(",", "").rstrip("%")
-        try:
-            found.append(Num(token, float(clean), token.endswith("%")))
-        except ValueError:
-            continue
-    return found
-
-
-def source_values(texts: list[str]) -> set[float]:
-    """Every number in the tool results and the question, as absolute values. A date also contributes its
-    year, month and day, so an answer may write 2024-10-01 as "October 2024"."""
-    values = set()
-    for text in texts:
-        values.update(abs(n.value) for n in extract_numbers(text))
-        for date in re.findall(_DATE, text):
-            values.update(float(part) for part in date.split("-"))
-    return values
-
-
-def _matches(num: Num, sources: set[float]) -> bool:
-    v = abs(num.value)
-    if v in ALWAYS_ALLOWED:
-        return True
-    candidates = [v / 100] if num.percent else [v]
-    if num.percent:
-        candidates.append(v)  # a percentage the tool also gave as a percentage
-    for c in candidates:
-        for s in sources:
-            # rounding: $1,605.6 -> $1,606; 0.773 -> 77.3% or 77%; 1.454 -> 1.45
-            if abs(c - s) <= max(0.006, 0.005 * abs(s)):
-                return True
-            if float(c).is_integer() and abs(s) >= 10 and round(s) == c:  # a whole number rounded from s
-                return True
-    return False
-
-
-def untraced_numbers(answer: str, tool_results: list[dict], question: str = "") -> list[str]:
-    """Numbers in the answer that appear in no tool result and not in the question."""
-    sources = source_values([json.dumps(r) for r in tool_results] + [question])
-    return [n.text for n in extract_numbers(answer) if not _matches(n, sources)]
 
 
 def _get(obj, dotted: str):
@@ -109,6 +55,11 @@ def check_case(case: dict, answer: str, tool_calls: list[dict], context: str = "
     for pattern in case.get("must_not_mention", []):
         if re.search(pattern, text):
             failures.append(f"should not say /{pattern}/")
+
+    if case.get("plain_language", True):
+        leaked = sorted(set(TOOL_FIELD_NAMES.findall(answer)))
+        if leaked:
+            failures.append(f"tool field names in the answer: {leaked}")
 
     if case.get("faithful", True):
         results = all_results if all_results is not None else [c["result"] for c in tool_calls]
