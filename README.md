@@ -7,13 +7,48 @@ overestimate what their ads do and put budget in the wrong places. This project 
 true return on each channel, recommends budget shifts, and answers questions in plain English, with every number
 coming from a statistical model rather than an LLM.
 
-> **Status: Week 10 of 11.** Data foundation, measurement and production are done: the model is served by a
-> FastAPI service on Google Cloud Run, deployed automatically by GitHub Actions, with a Streamlit front end and an
-> LLM copilot that answers through the API, checked by an evaluation harness. Next: launch.
->
-> **Try it:** [the app](https://marketing-measurement-copilot.streamlit.app) ·
-> [the API](https://marketing-measurement-api-418287038513.us-central1.run.app/docs)
-> (the first visit after a quiet spell takes a few seconds while the services start)
+**Try it:** [the app](https://marketing-measurement-copilot.streamlit.app) ·
+[the API](https://marketing-measurement-api-418287038513.us-central1.run.app/docs)
+(the first visit after a quiet spell takes a few seconds while the services start)
+
+## At a glance
+
+The brand is simulated, so every result below is graded against the **known true effect** of each channel, which
+real companies never have.
+
+| Question | Result |
+| --- | --- |
+| How wrong are the ad platforms? | They report 1.7x to 5.7x the true return. Display claims $2.84 per $1; it truly returns $0.50. |
+| Does a simple regression fix that? | No: 3 of 5 channels on the wrong side of break-even, 393% average error. |
+| Does the Bayesian media mix model? | Largely: 36% average error on 10 regions, display correctly flagged as losing money, uncertainty reported for every channel. |
+| What is its advice worth? | Its budget shift truly gains **$1,195 a day ($436K a year) at no extra spend**, 93% of the best gain possible. |
+| Can experiments check it? | A geo holdout puts paid social at 2.95 (truth 2.44); placebo tests show the test was borderline-powered. CUPED cut variance 28 to 33% on Criteo's real 14-million-user test, and a randomization check caught a bias. |
+| Can a manager just ask? | An LLM copilot answers in plain English through the model's API. It passes 20 of 20 evaluation cases, including a prompt-injection attempt, and a grounding guard checks every number in every live answer. |
+
+```mermaid
+flowchart LR
+  S[Simulator: messy platform exports] --> W[dbt on DuckDB and BigQuery: tested star schema]
+  W --> M[Bayesian MMM: PyMC-Marketing, 10 regions]
+  X[Geo test and CUPED] -.-> M
+  M --> A[Serving artifact: 1,000 posterior samples]
+  A --> F[FastAPI on Cloud Run]
+  F --> U[Streamlit app]
+  F --> C[LLM copilot: Gemini calling the API as tools]
+  C --> U
+  T[Ground truth] -.grading only.-> R[Scorecards]
+```
+
+**Stack:** Python, SQL, dbt, DuckDB, BigQuery, Dagster, PyMC-Marketing, MLflow, scikit-learn, SciPy, FastAPI, Docker,
+Google Cloud Run, GitHub Actions (Workload Identity Federation), Streamlit, Gemini API.
+
+**Limitations.** The data is simulated, so the hard parts of real data (attribution windows that change, missing
+history, privacy limits on user-level data) are imitated, not met. The model still gives ads about 26% too little
+credit overall, because budgets rise in Q4 exactly when demand does; no observational model fully undoes that, which
+is why it is paired with experiments. The copilot runs on a free LLM tier, so it is limited to about 200 questions a
+day.
+
+**With real data, the next steps would be** repeated geo tests outside Q4 to calibrate the model, refitting monthly
+as new data arrives, and tracking whether recommended shifts deliver the predicted gain.
 
 ## Why simulated data?
 
@@ -421,7 +456,9 @@ cd warehouse && dbt build --target prod      # build and test everything in BigQ
 
 Change the seed or any channel's true parameters in `simulator/config.yaml` and regenerate.
 
-## Roadmap
+## How it was built
+
+Eleven weeks, one phase at a time; each was finished, tested and documented before the next began.
 
 | Weeks | Phase | Outcome |
 | --- | --- | --- |
@@ -434,7 +471,7 @@ Change the seed or any channel's true parameters in `simulator/config.yaml` and 
 
 ```
 simulator/       synthetic brand, ground truth, export defects
-tests/           tests for the simulator, the API and the copilot
+tests/           tests for the simulator, the API, the copilot and the eval checks
 warehouse/       dbt project: staging, marts, seeds, data tests and cross-database macros
 pipeline/        loader that uploads the raw files to BigQuery
 orchestration/   Dagster pipeline: assets, daily schedule, BigQuery publish job
