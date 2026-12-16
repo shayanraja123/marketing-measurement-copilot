@@ -7,6 +7,7 @@ overestimate what their ads do and put budget in the wrong places. This project 
 true return on each channel, recommends budget shifts, and answers questions in plain English, with every number
 coming from a statistical model rather than an LLM.
 
+**▶ [Watch the 3-minute demo](https://www.loom.com/share/222d6c4825b04a9fa782d6dfe0b1ccd0)** ·
 **Try it:** [the app](https://marketing-measurement-copilot.streamlit.app) ·
 [the API](https://marketing-measurement-api-418287038513.us-central1.run.app/docs)
 (the first visit after a quiet spell takes a few seconds while the services start)
